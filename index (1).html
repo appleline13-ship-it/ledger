@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f7d5b"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<title>個人收支帳本</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1f2328;--mut:#6b7280;--line:#e5e3dc;--acc:#2f7d5b;--exp:#c2410c;--inc:#2f7d5b;--sel:#e8f2ec;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16181a;--card:#202326;--tx:#e8e8e6;--mut:#9aa0a6;--line:#33373b;--acc:#4fb286;--exp:#f08a55;--inc:#4fb286;--sel:#23362d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#16181a;--card:#202326;--tx:#e8e8e6;--mut:#9aa0a6;--line:#33373b;--acc:#4fb286;--exp:#f08a55;--inc:#4fb286;--sel:#23362d;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:720px;margin:0 auto;padding:12px 14px 96px}
+h1{font-size:20px;margin:6px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{flex:1;padding:12px 0;border:0;background:none;color:var(--mut);font:inherit;font-size:14px}
+nav button.on{color:var(--acc);font-weight:700}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.seg button{flex:1 0 22%;padding:10px 4px;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;font-size:14px}
+.seg button.on{background:var(--sel);border-color:var(--acc);color:var(--acc);font-weight:700}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input.amt{font-size:28px;font-weight:700;text-align:right}
+input.pin{font-size:26px;text-align:center;letter-spacing:.4em;margin-top:10px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row>*{min-width:0}
+input,select{box-sizing:border-box;min-width:0;max-width:100%;height:48px}
+input.amt{height:auto}input.pin{height:auto}
+input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;display:block;text-align:left;line-height:normal}
+input[type=date]::-webkit-date-and-time-value,input[type=month]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
+select{text-overflow:ellipsis}
+.go{width:100%;margin-top:14px;padding:13px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:inherit;font-weight:700}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.sum b{display:block;font-size:18px}.sum span{font-size:12px;color:var(--mut)}
+.inc{color:var(--inc)}.exp{color:var(--exp)}.mut{color:var(--mut);font-size:13px}
+.item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);gap:8px}
+.item:last-child{border:0}.item small{color:var(--mut);display:block}
+.item button{border:0;background:none;color:var(--mut);font-size:16px;padding:6px 8px}
+.tag{font-size:12px;padding:1px 6px;border-radius:6px;background:var(--sel);color:var(--acc);margin-left:6px;font-style:normal}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:25}
+.grip{cursor:grab;touch-action:none;user-select:none;color:var(--mut);font-size:18px;padding:6px 8px 6px 0}.item.drag{background:var(--line);opacity:.8}
+.rrow{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px;align-items:center}.rrow button{border:0;background:none;color:var(--mut);font-size:18px;padding:6px}.rrow.done input{opacity:.55}
+.item.tx{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center}
+.item.tx>div:first-child{min-width:0;overflow-wrap:anywhere}
+.item.tx b{text-align:right;white-space:nowrap}
+.item.tx5{grid-template-columns:1fr 96px 160px}
+.ops{display:flex;gap:2px;justify-content:flex-end}
+.ops button,.ops span{display:block;padding:6px 0;text-align:center;white-space:nowrap;font-size:14px}
+.ops>:nth-child(1){width:44px}.ops>:nth-child(2){width:60px}.ops>:nth-child(3){width:48px}
+@media (max-width:560px){.item.tx5{grid-template-columns:1fr auto}.item.tx5 .ops{grid-column:1/-1}}
+.fold{cursor:pointer;user-select:none}.fold>b:first-child{flex:1}.ar{font-style:normal;color:var(--mut)}
+.bar{height:8px;border-radius:4px;background:var(--line);margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--exp)}
+.msg{text-align:center;color:var(--mut);padding:30px 10px}
+.hide{display:none!important}
+.top{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.ghost{padding:9px 12px;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:10px;font:inherit;font-size:14px}
+.err{color:var(--exp);min-height:1.4em;font-size:14px;margin:8px 0 0}
+#lock{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+#lock .card{width:100%;max-width:340px;text-align:center}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:20px;font-size:14px;z-index:30;max-width:90%}
+</style>
+</head>
+<body>
+<div id="lock" class="hide"><div class="card">
+  <h1 id="lT"></h1><p id="lP" class="mut"></p>
+  <input id="p1" class="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••••">
+  <input id="p2" class="pin hide" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="再輸入一次">
+  <button class="go" id="lGo">解鎖</button><p id="lE" class="err"></p>
+</div></div>
+<main>
+<h1>個人收支帳本</h1>
+<div id="gate" class="msg hide"></div>
+<div id="app" class="hide">
+
+<section id="v-add">
+  <div class="card">
+    <div class="seg" id="typeSeg"></div>
+    <label id="amtL">金額（TWD）</label>
+    <input id="amt" class="amt" type="number" inputmode="decimal" placeholder="0">
+    <div class="row">
+      <div><label>分類</label><select id="cat"></select></div>
+      <div><label id="accLbl">付款帳戶</label><select id="acc"></select></div>
+    </div>
+    <div id="toWrap" class="hide"><label>轉入帳戶</label><select id="to"></select></div>
+    <div id="rtW" class="hide"><label id="rtL">匯率</label><input id="rt" type="number" inputmode="decimal"></div>
+    <div id="amt2W" class="hide"><label id="amt2L">轉入金額</label><input id="amt2" type="number" inputmode="decimal"></div>
+    <div id="stW" class="row hide"><div><label id="stL">款項狀態</label><select id="st"></select></div><div id="dueW" class="hide"><label id="dueL">預計日期</label><input id="due" type="date"></div></div>
+    <div id="rcvW" class="hide"><label id="rcvL">應收金額</label><div id="rcvList"></div><button type="button" class="ghost" id="rcvAdd" style="width:100%;margin-top:8px">＋ 新增對象</button></div>
+    <div id="instW" class="hide"><div class="row"><div><label>信用卡分期</label><select id="inst"><option value="0">否（一次付清）</option><option value="1">是，分期</option></select></div><div id="instNW" class="hide"><label>分期數（期）</label><input id="instN" type="number" inputmode="numeric" placeholder="例如 12"></div></div></div>
+    <div class="row">
+      <div><label>日期</label><input id="date" type="date"></div>
+      <div><label>備註</label><input id="note" placeholder="例如：便當"></div>
+    </div>
+    <button class="go" id="save">記一筆</button>
+    <button class="ghost hide" id="txCancel" style="width:100%;margin-top:8px">取消修改</button>
+  </div>
+  <div class="card"><b>最近 5 筆</b><div id="recent"></div></div>
+</section>
+
+<section id="v-qry" class="hide">
+  <div class="seg" id="qSeg"><button data-m="年">年</button><button data-m="月" class="on">月</button><button data-m="日">日</button></div>
+  <div class="top"><input id="qIn" style="flex:1"><select id="qT" style="width:auto"><option value="">全部類型</option><option>收入</option><option>支出</option><option>轉帳</option><option>應收/應付</option></select></div>
+  <div class="card"><div class="sum">
+    <div><span>收入</span><b class="inc" id="sI">0</b></div>
+    <div><span>支出</span><b class="exp" id="sE">0</b></div>
+    <div><span>結餘</span><b id="sB">0</b></div></div>
+    <p class="mut" style="margin:12px 0 0;text-align:center" id="rate"></p></div>
+  <div class="card"><b>支出分類</b><div id="catRep"></div></div>
+  <div class="card">
+    <div class="top" style="justify-content:space-between;flex-wrap:wrap"><b id="qCnt">明細</b>
+      <span><select id="exF" style="width:auto;padding:8px"><option value="xlsx">Excel（.xlsx）</option><option value="csv">CSV</option></select> <button class="ghost" id="exQ">匯出此查詢</button> <button class="ghost" id="exA">匯出全部</button></span></div>
+    <div id="qList"></div></div>
+</section>
+
+<section id="v-stk" class="hide">
+  <div class="card"><b>股票持股</b><div id="sHold"></div><p class="mut">點一下股票可查看成本</p></div>
+  <div class="card"><b id="sFT">股票買賣</b>
+    <div class="seg" id="sDirSeg" style="margin-top:10px"><button data-d="buy" class="on">買進</button><button data-d="sell">賣出</button></div>
+    <div class="row"><div><label>股票帳戶</label><select id="sAcc"></select></div><div><label id="sPayL">付款帳戶</label><select id="sPay"></select></div></div>
+    <div class="row"><div><label>股數</label><input id="sSh" type="number" inputmode="decimal"></div><div><label>成交價（每股）</label><input id="sPx" type="number" inputmode="decimal"></div></div>
+    <div class="row"><div><label>手續費</label><input id="sFee" type="number" inputmode="decimal"></div><div id="sTaxW" class="hide"><label>證交稅</label><input id="sTax" type="number" inputmode="decimal"></div></div>
+    <label id="sAmtL">交割金額</label><input id="sAmt" class="amt" type="number" inputmode="decimal" placeholder="0">
+    <div class="row"><div><label>是否交割</label><select id="sStl"><option value="1">已交割</option><option value="0">尚未交割</option></select></div><div id="sDdW"><label>交割日</label><input id="sDd" type="date"></div></div>
+    <div class="row"><div><label>交易日期</label><input id="sDate" type="date"></div><div><label>備註</label><input id="sNote" placeholder="例如：定期定額"></div></div>
+    <p class="mut" id="sHint"></p>
+    <button class="go" id="sSave">記錄買賣</button>
+    <button class="ghost hide" id="sCancel" style="width:100%;margin-top:8px">取消修改</button>
+  </div>
+  <div class="card"><b>買賣紀錄</b><div id="sList"></div></div>
+</section>
+
+<section id="v-net" class="hide">
+  <div class="card"><div class="sum">
+    <div><span>總資產</span><b id="nA">0</b></div>
+    <div><span>總負債</span><b class="exp" id="nL">0</b></div>
+    <div><span>淨資產</span><b id="nN" style="font-size:22px">0</b></div></div>
+    <p class="mut" style="margin:12px 0 0;text-align:center" id="nP"></p></div>
+  <div class="card" id="nCashC"><div class="top fold" data-b="nCashB" style="justify-content:space-between;margin:0"><b><i class="ar">▸</i> 現金</b><b id="nCashT"></b></div><div id="nCashB" class="hide" style="margin-top:6px"><div id="nCash"></div>
+    <p class="mut">點一筆可編輯，金額為台幣。</p></div></div>
+  <div class="card" id="nAccC"><div class="top fold" data-b="nAccB" style="justify-content:space-between;margin:0"><b><i class="ar">▸</i> 銀行、信用卡與定存</b><b id="nAccT"></b></div><div id="nAccB" class="hide" style="margin-top:6px"><div id="nAcc"></div>
+    <p class="mut">點一筆可編輯，金額折合台幣。</p></div></div>
+  <div class="card" id="nFxC"><div class="top fold" data-b="nFxB" style="justify-content:space-between;margin:0"><b><i class="ar">▸</i> 外幣</b><b id="nFxT"></b></div><div id="nFxB" class="hide" style="margin-top:6px"><div id="nFx"></div>
+    <p class="mut">外幣依換匯轉帳紀錄自動計算平均匯率。</p></div></div>
+  <div class="card" id="nStkC"><div class="top fold" data-b="nStkB" style="justify-content:space-between;margin:0"><b><i class="ar">▸</i> 股票</b><b id="nStkT"></b></div><div id="nStkB" class="hide" style="margin-top:6px"><div id="nStk"></div>
+    <p class="mut">股票以持有成本計算，不含股價漲跌；買賣請到「股票」分頁記錄。</p></div></div>
+  <div class="card hide" id="nRecC"><div class="top fold" data-b="nRecB" style="justify-content:space-between;margin:0"><b><i class="ar">▸</i> 應收／應付款項</b><b id="nRecT"></b></div><div id="nRecB" class="hide" style="margin-top:6px"><div id="nRec"></div></div></div>
+  <div class="card hide" id="nInstC"><div class="top fold" data-b="nInstB" style="justify-content:space-between;margin:0"><b><i class="ar">▸</i> 信用卡分期（預估）</b><b id="nInstT"></b></div><div id="nInstB" class="hide" style="margin-top:6px"><div id="nInst"></div></div></div>
+  <div class="card hide" id="nTrC"><div class="top fold" data-b="nTrB" style="justify-content:space-between;margin:0"><b><i class="ar">▸</i> 股票待交割</b><b id="nTrT"></b></div><div id="nTrB" class="hide" style="margin-top:6px"><div id="nTr"></div></div></div>
+</section>
+
+<section id="v-set" class="hide">
+  <div id="setCat"></div>
+  <div id="setAcc"></div>
+  <div class="card"><b id="aFT">新增帳戶</b>
+    <label>帳戶名稱</label><input id="aN" maxlength="12" placeholder="例如：美金帳戶">
+    <div class="row"><div><label>類型</label><select id="aK"></select></div><div id="aCW" class="hide"><label>幣別</label><input id="aC" maxlength="3" placeholder="輸入代碼，如 USD" autocapitalize="characters" style="text-transform:uppercase"></div></div>
+    <label id="aOL">期初餘額</label><input id="aO" type="number" inputmode="decimal">
+    <div id="aShW" class="hide"><label>期初持有股數（選填，用來計算賣出成本）</label><input id="aSh" type="number" inputmode="decimal"></div>
+    
+    <div id="aDep" class="hide"><div class="row"><div><label>年利率 %</label><input id="aApr" type="number" inputmode="decimal"></div><div><label>開始日</label><input id="aS" type="date"></div></div><label>到期日</label><input id="aE" type="date"></div>
+    <div id="aRW" class="hide"><label>期初匯率（1 單位兌台幣；之後依換匯紀錄自動計算平均匯率）</label><input id="aR" type="number" inputmode="decimal"></div>
+    <button class="go" id="aSave">新增帳戶</button>
+    <button class="ghost hide" id="aCancel" style="width:100%;margin-top:8px">取消編輯</button>
+  </div>
+  <div id="setRate"></div>
+  <div class="card"><b>雲端帳號</b><p class="mut" id="acctInfo" style="margin:6px 0 10px"></p><button class="ghost" id="acctBtn" style="width:100%"></button></div>
+  <div class="card"><b>資料備份</b><p class="mut" style="margin:6px 0 10px">把全部資料（帳戶、分類、匯率、密碼設定與所有收支紀錄）存成一個檔案，可用來搬到其他系統。</p>
+    <button class="go" id="bkGo">下載完整備份</button>
+    <label style="margin-top:14px">從備份檔還原</label><input id="rsFile" type="file" accept=".json,application/json">
+    <button class="ghost" id="rsGo" style="width:100%;margin-top:8px">還原備份</button></div>
+  <div class="card"><b>密碼</b>
+    <label>目前密碼</label><input id="cp0" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+    <label>新密碼（6 碼數字）</label><input id="cp1" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+    <label>再次輸入新密碼</label><input id="cp2" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+    <button class="go" id="cpGo">修改密碼</button><p class="err" id="cpMsg"></p>
+    <button class="ghost" id="lockNow" style="width:100%">立即鎖定</button></div>
+</section>
+</div>
+</main>
+<nav id="nav" class="hide">
+  <button data-v="add" class="on">記帳</button><button data-v="qry">帳務查詢</button><button data-v="stk">股票</button><button data-v="net">淨資產</button><button data-v="set">設定</button>
+</nav>
+<div id="dlg" class="hide"><div class="card" style="width:100%;max-width:340px"><b id="dT">結清</b><label id="dL">帳戶</label><select id="dA"></select><label>日期</label><input id="dD" type="date"><button class="go" id="dOk">確定</button><button class="ghost" id="dNo" style="width:100%;margin-top:8px">取消</button></div></div>
+<div id="toast" class="hide"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const DEF=()=>({cats:{支出:["餐飲","交通","日用品","房租／房貸","水電網路","保險","手機費","訂閱","服飾","娛樂","醫療","教育","旅遊","人情禮物","稅費","其他"],收入:["薪資","獎金","接案","投資收益","其他收入"],轉帳:["信用卡繳款","帳戶互轉","換匯"]},
+ accs:["現金","銀行帳戶","信用卡","電子支付"].map(n=>({n,k:n==="電子支付"?"現金":n,c:"TWD",o:0})),rates:{},pin:null,mig:0,v:5,ts:0});
+const norm=d=>{const f=DEF(),o={...f,...d,cats:{...f.cats,...(d.cats||{})},rates:d.rates||{}};
+ o.accs=(d.accs||f.accs).map(a=>typeof a==="string"?{n:a,k:"一般",c:"TWD",o:+((d.open||{})[a])||0}:a);delete o.open;if((d.v||0)<3){o.accs.forEach(a=>{if(a.k==="一般")a.k=/信用卡/.test(a.n)?"信用卡":/銀行|帳戶|郵局/.test(a.n)?"銀行帳戶":"現金";if(a.k==="現金"&&/信用卡/.test(a.n))a.k="信用卡"});o.v=3}
+ if((d.v||0)<4){o.cats["轉帳"]=(o.cats["轉帳"]||[]).filter(x=>x!=="提款");o.v=4}
+ if((d.v||0)<5){o.cats["轉帳"]=(o.cats["轉帳"]||[]).filter(x=>x!=="儲蓄／投資");o.v=5}return o};
+const KINDS=["現金","銀行帳戶","信用卡","外幣現鈔","外幣帳戶","股票","定存"],TWK=["現金","銀行帳戶","信用卡"];
+const CCY=["TWD","USD","JPY","EUR","CNY","HKD","GBP","AUD","KRW","SGD"];
+let cloud=[],pend=[],S=norm({}),col=null,adoc=null,sdoc=null,db=null,user=null,Aold=null,authed=null,me=null,unsubs=[];
+let busy=false,connecting=false,type="支出",qMode="月",unlocked=false,sLoaded=false,lmode="",fails=0,until=0,hiddenAt=0,accEdit=null;
+const cmp=(a,b)=>String(a).localeCompare(String(b),"zh-Hant");
+const fmt=n=>Math.round(n).toLocaleString("zh-TW");
+const fq=n=>(+n||0).toLocaleString("zh-TW",{maximumFractionDigits:4});
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const all=()=>cloud.concat(pend).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
+const AC=n=>S.accs.find(a=>a.n===n);
+const ccyOf=n=>(AC(n)||{}).c||"TWD";
+let AVG={};
+const fx=c=>c==="TWD"?1:(AVG[c]||S.rates[c]||0);
+const tw=t=>t.amount*(t.c?(t.fx||fx(t.c)||0):1);
+const lines=t=>{if(t.type==="轉帳")return[];if(t.rcvs&&t.rcvs.length)return t.rcvs.map((x,i)=>({...x,i}));
+ if(t.st==="open"||t.rv)return[{n:"",a:t.rcv>0&&t.rcv<t.amount?t.rcv:t.amount,sd:t.rv?(t.sd||"-"):"",sa:t.sa||"",i:0}];return[]};
+const openL=t=>lines(t).filter(x=>!x.sd),hasOpen=t=>openL(t).length>0;
+const rcvOf=t=>Math.min(t.amount,lines(t).reduce((s,x)=>s+x.a,0)),expOf=t=>tw(t)*(t.amount-rcvOf(t))/t.amount;
+function fill(sel,arr){sel.innerHTML="";(arr||[]).forEach(v=>{const o=document.createElement("option");o.textContent=v;sel.appendChild(o)})}
+const HIDE=["外幣帳戶","股票","定存"];
+function fillAcc(sel,ok){sel.innerHTML="";const GL={},ORD=["現金","銀行帳戶","信用卡","外幣現鈔","外幣帳戶","股票","定存"],grp={};
+ S.accs.filter(a=>!ok||ok(a)).forEach(a=>{const g=GL[a.k]||a.k;(grp[g]=grp[g]||[]).push(a)});
+ ORD.concat(Object.keys(grp).filter(k=>!ORD.includes(k))).forEach(g=>{if(!grp[g])return;const og=document.createElement("optgroup");og.label=g;
+  grp[g].forEach(a=>{const o=document.createElement("option");o.value=a.n;o.textContent=a.n+(!g.startsWith("外幣")&&a.c!=="TWD"?"（"+a.c+"）":"");og.appendChild(o)});sel.appendChild(og)})}
+function ls(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
+function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+const dirty=()=>{try{return localStorage.getItem("ledger:sdirty")}catch(e){return null}};
+let tt;function toast(m){const t=$("toast");t.textContent=m;t.classList.remove("hide");clearTimeout(tt);tt=setTimeout(()=>t.classList.add("hide"),2800)}
+function status(m){const g=$("gate");g.textContent=m||"";g.classList.toggle("hide",!m)}
+function mk(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function delBtn(fn){const x=mk("button","✕");x.setAttribute("aria-label","刪除");
+ x.onclick=()=>{if(x.dataset.ok)fn();else{x.dataset.ok=1;x.textContent="確定？";setTimeout(()=>{x.dataset.ok="";x.textContent="✕"},2500)}};return x}
+
+/* ---------- 密碼 ---------- */
+const rnd=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>x.toString(16).padStart(2,"0")).join("");
+async function hash(p,s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s+":"+p));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("")}
+function showLock(m){lmode=m;$("app").classList.add("hide");$("nav").classList.add("hide");$("lock").classList.remove("hide");
+ $("p1").value=$("p2").value="";$("lE").textContent="";const w=m==="wait",s=m==="set",lg=m==="login";
+ $("lT").textContent=s?"設定登入密碼":w?"連線中…":lg?"登入帳本":"輸入密碼";
+ $("lP").textContent=s?"請設定 6 碼數字密碼，之後每次開啟都需要輸入。":w?"正在連線並讀取雲端資料，請稍候。":lg?"請用 Google 帳號登入，資料會存在你自己的雲端帳號並在各裝置同步。":"個人收支帳本已鎖定";
+ $("p1").classList.toggle("hide",w||lg);$("p2").classList.toggle("hide",!s);$("lGo").classList.toggle("hide",w);
+ $("lGo").textContent=s?"設定密碼":lg?"使用 Google 登入":"解鎖";if(!w&&!lg)setTimeout(()=>$("p1").focus(),50)}
+function gate(){if(unlocked)return;if(S.pin){if(lmode!=="enter")showLock("enter")}else if(authed===false){if(lmode!=="login")showLock("login")}else if(sLoaded){if(lmode!=="set")showLock("set")}else if(lmode!=="wait")showLock("wait")}
+function unlock(){unlocked=true;$("lock").classList.add("hide");$("app").classList.remove("hide");$("nav").classList.remove("hide");show("add")}
+function lockNow(){unlocked=false;lmode="";gate()}
+async function lockGo(){if(lmode==="login"){doLogin("lE");return}
+const a=$("p1").value,E=$("lE");
+ try{
+ if(lmode==="set"){if(!/^\d{6}$/.test(a)){E.textContent="請輸入 6 碼數字";return}
+  if(a!==$("p2").value){E.textContent="兩次輸入不一致";return}
+  const s=rnd();S.pin={s,h:await hash(a,s)};commit();unlock();return}
+ if(lmode==="enter"){if(Date.now()<until){E.textContent="嘗試次數過多，請稍後再試";return}
+  if(S.pin&&/^\d{6}$/.test(a)&&await hash(a,S.pin.s)===S.pin.h){fails=0;unlock()}
+  else{if(++fails>=5){until=Date.now()+30000;fails=0;E.textContent="錯誤次數過多，請 30 秒後再試"}else E.textContent="密碼錯誤";$("p1").value=""}}
+ }catch(e){E.textContent="此瀏覽器不支援密碼功能"}}
+async function changePin(){const m=$("cpMsg"),o=$("cp0").value,n=$("cp1").value;m.textContent="";
+ try{if(!S.pin||await hash(o,S.pin.s)!==S.pin.h){m.textContent="目前密碼錯誤";return}
+ if(!/^\d{6}$/.test(n)){m.textContent="新密碼需為 6 碼數字";return}
+ if(n!==$("cp2").value){m.textContent="兩次輸入的新密碼不一致";return}
+ const s=rnd();S.pin={s,h:await hash(n,s)};commit();["cp0","cp1","cp2"].forEach(i=>$(i).value="");toast("密碼已更新")}
+ catch(e){m.textContent="修改失敗"}}
+
+/* ---------- 同步 ---------- */
+function commit(){S.ts=Date.now();sv("ledger:settings",S);try{localStorage.setItem("ledger:sdirty","1")}catch(e){}render();renderSet();refillSel();push()}
+let pushing=false;
+async function push(){if(!sdoc||pushing)return;pushing=true;const ts=S.ts;try{await sdoc.set(S);if(S.ts===ts)localStorage.removeItem("ledger:sdirty")}catch(e){}pushing=false;if(dirty()&&sdoc&&S.ts!==ts)push()}
+function migrate(a){const it=a.items||[];
+ it.forEach(i=>{let n=i.name,x=1;while(AC(n))n=i.name+" "+(++x);
+  const o={n,k:i.kind==="現鈔"?"外幣現鈔":i.kind,c:i.ccy||"TWD"};
+  if(i.kind==="股票"){o.o=i.qty*(i.cost||0);o.mv=i.qty*(i.price||i.cost||0)}
+  else{o.o=i.qty;if(i.kind==="定存"){o.apr=i.apr;o.start=i.start;o.end=i.end}}
+  S.accs.push(o)});
+ Object.keys(a.rates||{}).forEach(c=>{if(!S.rates[c])S.rates[c]=a.rates[c]});S.mig=1;commit()}
+function tryMig(){}
+async function connect(){if(col){flush();if(dirty())push()}}
+async function doLogin(el){try{await FB.login()}catch(e){const m="登入失敗："+((e&&e.code)||(e&&e.message)||"請再試一次");if(el&&$(el))$(el).textContent=m;toast(m)}}
+function acctRender(){const i=$("acctInfo"),b=$("acctBtn");if(!i)return;
+ if(me){i.textContent="已登入："+(me.email||me.uid)+"。資料會自動同步到雲端。";b.textContent="登出"}
+ else{i.textContent=authed===false?"尚未登入，資料目前只存在這台裝置。登入後才會同步到雲端。":"連線中…";b.textContent="使用 Google 登入"}}
+function acctClick(){if(me){if(pend.length&&!confirm("還有 "+pend.length+" 筆紀錄尚未同步，登出會清除這些紀錄。確定要登出嗎？"))return;
+  ["ledger:cloud","ledger:settings","ledger:pend","ledger:sdirty","ledger:uid"].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});FB.logout().then(()=>location.reload())}
+ else doLogin()}
+window.onAuth=u=>{unsubs.forEach(f=>{try{f()}catch(e){}});unsubs=[];
+ if(!u){authed=false;me=null;col=sdoc=null;status("尚未登入雲端，資料僅存本機（到「設定」登入）");acctRender();gate();return}
+ const last=ls("ledger:uid",null);
+ if(last&&last!==u.uid){["ledger:cloud","ledger:settings","ledger:pend","ledger:sdirty"].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});sv("ledger:uid",u.uid);location.reload();return}
+ sv("ledger:uid",u.uid);authed=true;me=u;status("");acctRender();
+ try{const b=FB.bind(u.uid);col=b.col;sdoc=b.sdoc;
+  unsubs.push(col.onSnapshot(s=>{cloud=s.docs.map(d=>({id:d.id,...d.data()}));sv("ledger:cloud",cloud);status("");render()},()=>status("雲端讀取失敗，已顯示本機資料")));
+  unsubs.push(sdoc.onSnapshot(s=>{const d=s.data();
+   if(dirty())push();
+   else if(d&&(d.ts||0)>(S.ts||0)){S=norm(d);sv("ledger:settings",S);render();renderSet();refillSel()}
+   else if(!d&&S.ts&&S.pin)push();
+   sLoaded=true;gate()},()=>{}));
+  flush()}
+ catch(e){col=null;status("連線失敗，稍後自動重試")}}
+async function flush(){if(!col||busy||!pend.length)return;busy=true;
+ try{for(const t of pend.slice()){const {id,pending,...d}=t;await col.doc(id).set(d);pend=pend.filter(p=>p.id!==id);sv("ledger:pend",pend);render()}}catch(e){}busy=false}
+function del(t){if(t.pending){pend=pend.filter(p=>p.id!==t.id);sv("ledger:pend",pend);render()}else if(col)col.doc(t.id).delete()}
+
+/* ---------- 記帳 ---------- */
+function updAmt(){const g=catGroup();if($("acc").dataset.f!==g)refillSide($("acc"),accOk(g),g,false);if($("to").dataset.f!==g)refillSide($("to"),toOk(g),g,true);const c=ccyOf($("acc").value),c2=ccyOf($("to").value);$("amtL").textContent="金額（"+c+"）";
+ const mx=type==="轉帳"&&c!==c2,rt=mx&&(c==="TWD"||c2==="TWD");$("amt2W").classList.toggle("hide",!mx);$("rtW").classList.toggle("hide",!rt);if(rt)$("rtL").textContent="匯率（1 "+(c==="TWD"?c2:c)+" = ? 台幣）";$("amt2L").textContent="轉入金額（"+c2+"）";
+ updX()}
+function tradeBtn(t){const x=mk("button","已交割");x.style.color="var(--acc)";x.onclick=()=>openTradeSettle(t);return x}
+function syncRt(w){if($("rtW").classList.contains("hide"))return;const a=parseFloat($("amt").value),r=parseFloat($("rt").value),a2=parseFloat($("amt2").value),buy=ccyOf($("acc").value)==="TWD";
+ if(w==="amt2"){if(a>0&&a2>0)$("rt").value=Math.round((buy?a/a2:a2/a)*1e4)/1e4}
+ else if(a>0&&r>0)$("amt2").value=Math.round((buy?a/r:a*r)*100)/100}
+function updX(){const a=AC($("acc").value)||{},tx=type!=="轉帳";$("stW").classList.add("hide");
+ const si=$("st").selectedIndex;$("st").innerHTML="";[[0,type==="收入"?"一般收入":"一般支出"],[1,type==="收入"?"應付款（代收，不計入收入）":"應收款（代墊，不計入支出）"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;$("st").appendChild(o)});
+ $("st").selectedIndex=Math.max(0,si);$("stL").textContent=type==="收入"?"收入性質":"支出性質";
+ $("dueW").classList.toggle("hide",$("st").value!=="1");$("rcvW").classList.toggle("hide",!tx);if(tx&&!$("rcvList").children.length)addRcvRow();$("rcvL").textContent=type==="收入"?"應付金額":"應收金額";$("dueL").textContent=type==="收入"?"預計還款日":"預計收回日";
+ $("instW").classList.toggle("hide",!(type==="支出"&&a.k==="信用卡"));$("instNW").classList.toggle("hide",$("inst").value!=="1")}
+function addRcvRow(n,a,sd,sa){const r=mk("div",null,"rrow"+(sd?" done":""));r.dataset.sd=sd||"";r.dataset.sa=sa||"";
+ const i1=document.createElement("input");i1.className="rn";i1.placeholder="對象（選填）";i1.maxLength=12;i1.value=n||"";
+ const i2=document.createElement("input");i2.className="ra";i2.type="number";i2.inputMode="decimal";i2.placeholder=sd?"已結清":"金額";i2.value=a||"";
+ const x=mk("button","✕");x.type="button";x.setAttribute("aria-label","移除");x.onclick=()=>{r.remove()};r.append(i1,i2,x);$("rcvList").append(r)}
+function clearRcv(){$("rcvList").innerHTML="";addRcvRow()}
+function settleBtn(t,i){const lb=t.type==="支出"?"已收回":"已還款",x=mk("button",lb);x.style.color="var(--acc)";
+ x.onclick=()=>openSettle(t,i||0);return x}
+let sT=null,sMode="rv",sIdx=0;
+function openTradeSettle(t){sMode="trade";sT=t;$("dA").classList.add("hide");$("dL").classList.add("hide");$("dT").textContent="股票交割（"+(t.trade==="buy"?"買進":"賣出")+"）";$("dD").value=today();$("dlg").classList.remove("hide")}
+async function settleTrade(t,dd){if(t.pending){const p=pend.find(y=>y.id===t.id);if(p){p.stl=1;p.dd=dd;sv("ledger:pend",pend);render()}return}
+ if(!col){toast("需要連線才能標記");return}
+ try{const {id,pending,...d}=t;d.stl=1;d.dd=dd;await col.doc(id).set(d);toast("已交割")}catch(e){toast("標記失敗，請稍後再試")}}
+function openSettle(t,i){sIdx=i||0;sMode="rv";$("dA").classList.remove("hide");$("dL").classList.remove("hide");sT=t;const c=ccyOf(t.acc),sel=$("dA");sel.innerHTML="";S.accs.filter(a=>a.c===c).forEach(a=>{const o=document.createElement("option");o.value=o.textContent=a.n;sel.appendChild(o)});
+ setSel(sel,t.acc);$("dD").value=today();const who=(lines(t)[sIdx]||{}).n;$("dT").textContent=(t.type==="支出"?"收回代墊款":"償還代收款")+(who?"（"+who+"）":"");
+ $("dL").textContent=t.type==="支出"?"收回到哪個帳戶":"從哪個帳戶還款";$("dlg").classList.remove("hide")}
+function applySettle(o,i,sa,sd){if(o.rcvs&&o.rcvs.length){o.rcvs[i].sd=sd;o.rcvs[i].sa=sa;if(o.rcvs.every(x=>x.sd)){delete o.st;o.rv=1}else{o.st="open";delete o.rv}}
+ else{delete o.st;o.rv=1;o.sd=sd;o.sa=sa}}
+async function settle(t,sa,sd,i){i=i||0;if(t.pending){const p=pend.find(y=>y.id===t.id);if(p){applySettle(p,i,sa,sd);sv("ledger:pend",pend);render()}return}
+ if(!col){toast("需要連線才能標記");return}
+ try{const {id,pending,...d}=JSON.parse(JSON.stringify(t));applySettle(d,i,sa,sd);await col.doc(id).set(d);toast("已標記完成")}catch(e){toast("標記失敗，請稍後再試")}}
+function catGroup(){const c=$("cat").value;return type!=="轉帳"?"tx":c==="信用卡繳款"?"cc":c==="儲蓄／投資"?"sv":"all"}
+const CB=["現金","銀行帳戶"];
+function accOk(g){return g==="tx"?a=>!HIDE.includes(a.k):(g==="cc"||g==="sv")?a=>CB.includes(a.k):a=>a.k!=="股票"}
+function toOk(g){return g==="cc"?a=>a.k==="信用卡":g==="sv"?a=>CB.includes(a.k):a=>a.k!=="股票"}
+function refillSide(sel,ok,g,second){const pv=sel.value;fillAcc(sel,ok);sel.dataset.f=g;
+ if([...sel.options].some(o=>o.value===pv))sel.value=pv;
+ else if(pv&&txEdit&&(txEdit.acc===pv||txEdit.to===pv))setSel(sel,pv);
+ else if(second&&sel.options.length>1)sel.selectedIndex=1}
+const catOrd=t=>[...(S.cats[t]||[])];
+function refillSel(){const v=$("cat").value;fill($("cat"),catOrd(type));if((S.cats[type]||[]).includes(v))$("cat").value=v;
+ $("acc").dataset.f=$("to").dataset.f="";updAmt()}
+function setType(t){type=t;document.querySelectorAll("#typeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+ fill($("cat"),catOrd(t));$("toWrap").classList.toggle("hide",t!=="轉帳");
+ $("accLbl").textContent=t==="收入"?"入帳帳戶":t==="轉帳"?"轉出帳戶":"付款帳戶";
+ updAmt()}
+async function saveTx(){const amount=parseFloat($("amt").value);if(!(amount>0)){$("amt").focus();return}
+ const cat=$("cat").value,acc=$("acc").value;if(!cat||!acc){toast("請先到「設定」新增分類與帳戶");return}
+ const t={type,amount,cat,acc,date:$("date").value||today(),note:$("note").value.trim(),ts:txEdit?txEdit.ts:Date.now()},c=ccyOf(acc);
+ if(c!=="TWD"){if(!fx(c)){toast("尚無 "+c+" 匯率：請先用轉帳記錄換匯，或在帳戶設定填寫期初匯率");return}t.c=c;t.fx=(txEdit&&txEdit.c===c&&txEdit.fx)||fx(c)}
+ if(type==="轉帳"){t.to=$("to").value;if(!t.to){toast("請先選擇轉入帳戶（信用卡繳款需先在設定新增信用卡帳戶）");return}if(t.to===acc){toast("轉出與轉入帳戶不能相同");return}
+  if(ccyOf(t.to)!==c){const a2=parseFloat($("amt2").value);if(!(a2>0)){$("amt2").focus();return}t.amt2=a2;const r=parseFloat($("rt").value);if(r>0&&(c==="TWD"||ccyOf(t.to)==="TWD"))t.rt=r}}
+ if(type!=="轉帳"){const rl=[...document.querySelectorAll("#rcvList .rrow")].map(r=>({n:r.querySelector(".rn").value.trim(),a:parseFloat(r.querySelector(".ra").value)||0,sd:r.dataset.sd,sa:r.dataset.sa})).filter(x=>x.a>0);
+  if(rl.reduce((q,x)=>q+x.a,0)>amount+1e-9){toast((type==="收入"?"應付":"應收")+"金額合計不能大於總金額");return}
+  if(rl.length){t.rcvs=rl.map(x=>{const o={n:x.n,a:x.a};if(x.sd){o.sd=x.sd;o.sa=x.sa}return o});if(t.rcvs.every(x=>x.sd))t.rv=1;else t.st="open";if(txEdit&&txEdit.due)t.due=txEdit.due}
+  if(type==="支出"&&(AC(acc)||{}).k==="信用卡"&&$("inst").value==="1"){const n=parseInt($("instN").value,10);if(!(n>=2&&n<=360)){$("instN").focus();toast("請輸入分期數（2 期以上）");return}t.inst=n}}
+ if(txEdit){const o=txEdit;
+  if(o.pending){const i=pend.findIndex(p=>p.id===o.id);if(i<0){toast("這筆剛完成同步，請重新點選編輯");resetTx();return}pend[i]={...t,id:o.id,pending:true};sv("ledger:pend",pend)}
+  else{if(!col){toast("需要連線才能修改已同步的紀錄");return}
+   try{await col.doc(o.id).set(t)}catch(e){toast("修改失敗，請稍後再試");return}}
+  resetTx();toast("已更新");show("qry");return}
+ t.id="L"+t.ts+Math.random().toString(36).slice(2,6);t.pending=true;pend.push(t);sv("ledger:pend",pend);
+ $("amt").value="";$("amt2").value="";$("rt").value="";$("note").value="";$("instN").value="";$("due").value="";clearRcv();$("inst").value="0";$("st").value="0";updX();$("save").textContent=navigator.onLine?"已記錄 ✓":"已存在本機 ✓";
+ setTimeout(()=>$("save").textContent="記一筆",1500);render();flush()}
+const isRv=t=>lines(t).length>0;
+let txEdit=null,trEdit=null;
+function setSel(s,v){if(![...s.options].some(o=>o.value===v)){const o=document.createElement("option");o.value=o.textContent=v;s.appendChild(o)}s.value=v}
+function resetTx(){txEdit=null;["amt","amt2","rt","note","instN","due"].forEach(i=>$(i).value="");clearRcv();$("inst").value="0";$("st").selectedIndex=0;$("save").textContent="記一筆";$("txCancel").classList.add("hide");updX()}
+function editTx(t){if(t.trade){editTrade(t);return}txEdit=t;show("add");setType(t.type);setSel($("cat"),t.cat);setSel($("acc"),t.acc);if(t.to)setSel($("to"),t.to);
+ $("amt").value=t.amount;$("amt2").value=t.amt2||"";$("rt").value=t.rt||"";$("date").value=t.date;$("note").value=t.note||"";$("due").value=t.due||"";
+ $("st").selectedIndex=isRv(t)?1:0;$("rcvList").innerHTML="";lines(t).forEach(x=>addRcvRow(x.n,x.a,x.sd,x.sa));if(!$("rcvList").children.length)addRcvRow();$("inst").value=t.inst?"1":"0";$("instN").value=t.inst||"";updAmt();
+ $("save").textContent="儲存變更";$("txCancel").classList.remove("hide");$("amt").scrollIntoView({behavior:"smooth",block:"center"})}
+function row(t,btn){const d=mk("div",null,"item tx"),l=mk("div");
+ const sp=mk("span",t.cat+(t.note?"・"+t.note:""));if(t.derived)sp.append(mk("em","自動","tag"));if(t.trade&&!t.stl)sp.append(mk("em","待交割","tag"));if(isRv(t))sp.append(mk("em",hasOpen(t)?(t.type==="支出"?"應收":"應付"):(t.type==="支出"?"已收回":"已還款"),"tag"));if(t.inst)sp.append(mk("em","分"+t.inst+"期","tag"));
+ l.append(sp,mk("small",(t.pending?"⏳ 待同步・":"")+t.date+"・"+t.acc+(t.type==="轉帳"?" → "+t.to+(t.amt2?"（"+fq(t.amt2)+"）":"")+(t.rt?"・匯率 "+fq(t.rt):"")+(t.trade?"・"+(t.trade==="buy"?"買進 ":"賣出 ")+fq(t.shares)+" 股 @ "+fq(t.price)+(t.fee?"・手續費 "+fq(t.fee):"")+(t.stl?"・交割 "+(t.dd||t.date):"・尚未交割"):""):"")+(isRv(t)?"・"+(t.type==="支出"?"應收 ":"應付 ")+lines(t).map(x=>(x.n?x.n+" ":"")+fq(x.a)+(x.sd?"✓":"")).join("、"):"")+(hasOpen(t)&&t.due?"・預計 "+t.due:"")+(t.inst?"・每期約 "+fmt(t.amount/t.inst):"")));
+ const m=mk("b",(t.type==="收入"?"+":t.type==="支出"?"−":"")+(t.c?t.c+" "+fq(t.amount):fmt(t.amount)),t.type==="收入"?"inc":t.type==="支出"?"exp":"");
+ d.append(l,m);if(btn&&!t.derived){d.classList.add("tx5");const ops=mk("div",null,"ops"),e=mk("button","編輯");e.style.color="var(--acc)";e.onclick=()=>editTx(t);ops.append(e);
+  const ol=openL(t);ops.append(ol.length===1?settleBtn(t,ol[0].i):ol.length>1?(()=>{const x=mk("button","待結 "+ol.length+" 人");x.style.color="var(--acc)";x.onclick=()=>show("net");return x})():(t.trade&&!t.stl?tradeBtn(t):mk("span")));ops.append(delBtn(()=>del(t)));d.append(ops)}return d}
+
+/* ---------- 帳務查詢 ---------- */
+function setQ(m){qMode=m;document.querySelectorAll("#qSeg button").forEach(b=>b.classList.toggle("on",b.dataset.m===m));
+ const q=$("qIn"),n=today();q.type=m==="年"?"number":m==="月"?"month":"date";q.value=m==="年"?n.slice(0,4):m==="月"?n.slice(0,7):n;renderQ()}
+const qf=t=>{const f=$("qT").value;return !f||(f==="應收/應付"?isRv(t)&&t.type!=="轉帳":t.type===f&&!(isRv(t)&&rcvOf(t)>=t.amount))};
+function qRows(){const p=$("qIn").value;return p?allD().filter(t=>t.date.startsWith(p)):[]}
+function renderQ(){const M=qRows();
+ const I=M.filter(t=>t.type==="收入").reduce((s,t)=>s+expOf(t),0),E=M.filter(t=>t.type==="支出").reduce((s,t)=>s+expOf(t),0);
+ $("sI").textContent=fmt(I);$("sE").textContent=fmt(E);$("sB").textContent=fmt(I-E);
+ $("rate").textContent=(I>0?"儲蓄率 "+Math.round((I-E)/I*100)+"%（建議至少 20%）":"此期間尚無收入紀錄")+(M.some(t=>t.c)?"・外幣依記帳當時匯率折合台幣":"")+(M.some(isRv)?"・代墊／代收款不計入收支":"");
+ const by={};M.filter(t=>t.type==="支出"&&expOf(t)>0).forEach(t=>by[t.cat]=(by[t.cat]||0)+expOf(t));
+ const cr=$("catRep");cr.innerHTML="";const ent=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+ ent.forEach(([c,v])=>{const d=mk("div");d.style.marginTop="10px";const h=mk("div");h.style.cssText="display:flex;justify-content:space-between";
+  h.append(mk("span",c),mk("span",fmt(v)+"（"+Math.round(v/E*100)+"%）"));
+  const br=mk("div",null,"bar"),i=mk("i");i.style.width=(v/ent[0][1]*100)+"%";br.append(i);d.append(h,br);cr.append(d)});
+ if(!ent.length)cr.innerHTML='<div class="msg">此期間沒有支出</div>';
+ const L=M.filter(qf),lb=$("qList");lb.innerHTML="";
+ $("qCnt").textContent="明細（"+L.length+" 筆）";L.forEach(t=>lb.appendChild(row(t,true)));
+ if(!L.length)lb.innerHTML='<div class="msg">沒有紀錄</div>'}
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipStore(files){const enc=new TextEncoder(),u16=v=>[v&255,(v>>>8)&255],u32=v=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255],parts=[],cen=[];let off=0;
+ files.forEach(f=>{const nb=enc.encode(f.name),d=enc.encode(f.data),crc=crc32(d);
+  const lh=Uint8Array.from([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(d.length),...u32(d.length),...u16(nb.length),...u16(0)]);
+  cen.push(Uint8Array.from([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(d.length),...u32(d.length),...u16(nb.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nb);
+  parts.push(lh,nb,d);off+=lh.length+nb.length+d.length});
+ const cs=cen.reduce((n,a)=>n+a.length,0),end=Uint8Array.from([0x50,0x4b,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cs),...u32(off),...u16(0)]);
+ const all=[...parts,...cen,end],out=new Uint8Array(all.reduce((n,a)=>n+a.length,0));let o=0;all.forEach(a=>{out.set(a,o);o+=a.length});return out}
+const xesc=v=>String(v).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"");
+function colL(i){let r="";for(i++;i>0;i=Math.floor((i-1)/26))r=String.fromCharCode(65+(i-1)%26)+r;return r}
+function xlsxBytes(rows,sheet){const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+ const w=rows[0].map((_,c)=>Math.min(40,Math.max(8,Math.ceil(Math.max(...rows.map(r=>{const v=r[c];return v==null?0:[...String(v)].reduce((n,ch)=>n+(ch.charCodeAt(0)>255?2:1),0)}))*1.1)+2)));
+ let x=H+'<worksheet '+NS+'><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+w.map((n,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+n+'" customWidth="1"/>').join("")+'</cols><sheetData>';
+ rows.forEach((r,ri)=>{x+='<row r="'+(ri+1)+'">';r.forEach((v,ci)=>{if(v===""||v==null)return;const ref=colL(ci)+(ri+1),st=ri===0?' s="1"':'';
+  x+=typeof v==="number"&&isFinite(v)?'<c r="'+ref+'"'+st+'><v>'+v+'</v></c>':'<c r="'+ref+'"'+st+' t="inlineStr"><is><t xml:space="preserve">'+xesc(v)+'</t></is></c>'});x+='</row>'});
+ x+='</sheetData></worksheet>';
+ const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',PK='http://schemas.openxmlformats.org/package/2006/relationships';
+ return zipStore([
+  {name:"[Content_Types].xml",data:H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+  {name:"_rels/.rels",data:H+'<Relationships xmlns="'+PK+'"><Relationship Id="rId1" Type="'+R+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+  {name:"xl/workbook.xml",data:H+'<workbook '+NS+' xmlns:r="'+R+'"><sheets><sheet name="'+xesc(sheet||"帳務")+'" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+  {name:"xl/_rels/workbook.xml.rels",data:H+'<Relationships xmlns="'+PK+'"><Relationship Id="rId1" Type="'+R+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+R+'/styles" Target="styles.xml"/></Relationships>'},
+  {name:"xl/styles.xml",data:H+'<styleSheet '+NS+'><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'},
+  {name:"xl/worksheets/sheet1.xml",data:x}])}
+async function saveFile(name,data){const ty=/\.json$/.test(name)?"application/json":/\.xlsx$/.test(name)?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"text/csv;charset=utf-8";
+ const u=URL.createObjectURL(new Blob([data],{type:ty})),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+async function backup(){try{const tx=cloud.concat(pend).map(({pending,...d})=>d);
+  await saveFile("ledger_backup_"+today()+".json",JSON.stringify({app:"ledger",v:1,at:new Date().toISOString(),settings:S,tx}));toast("已下載備份（"+tx.length+" 筆紀錄）")}
+ catch(e){toast("備份失敗："+((e&&e.message)||"請稍後再試"))}}
+async function restore(){const f=$("rsFile").files[0];if(!f){toast("請先選擇備份檔");return}
+ try{const j=JSON.parse(await f.text());if(j.app!=="ledger"||!j.settings||!Array.isArray(j.tx))throw new Error("不是有效的備份檔");
+  const have=new Set(cloud.concat(pend).map(t=>t.id)),add=j.tx.filter(t=>t.id&&!have.has(t.id));
+  if(!confirm("還原會以備份內的帳戶、分類與密碼設定覆蓋目前設定，並加入 "+add.length+" 筆尚未存在的收支紀錄。確定要還原嗎？"))return;
+  add.forEach(t=>{const {pending,...d}=t;pend.push({...d,pending:true})});sv("ledger:pend",pend);
+  S=norm(j.settings);commit();flush();$("rsFile").value="";toast("已還原，紀錄同步中")}
+ catch(e){toast("還原失敗："+((e&&e.message)||"檔案格式錯誤"))}}
+async function exp(list,name){if(!list.length){toast("沒有可匯出的資料");return}
+ try{
+  const xl=$("exF").value==="xlsx",head=["日期","類型","分類","金額","幣別","台幣約當","帳戶","轉入帳戶","轉入金額","備註","分期數","應收付"];
+  const data=list.map(t=>[t.date,t.type,t.cat,t.amount,t.c||"TWD",Math.round(tw(t)*100)/100,t.acc,t.to||"",t.amt2||"",t.note||"",t.inst||"",isRv(t)?lines(t).map(x=>(t.type==="支出"?(x.sd?"已收回":"應收"):(x.sd?"已還款":"應付"))+(x.n?" "+x.n:"")+" "+x.a).join("、"):""]);
+  name=name.replace(/\.(csv|xlsx)$/,xl?".xlsx":".csv");
+  if(xl)await saveFile(name,xlsxBytes([head].concat(data)));
+  else{const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';await saveFile(name,"﻿"+[head].concat(data).map(r=>r.map(q).join(",")).join("\n"))}
+  toast("已匯出 "+list.length+" 筆（"+(xl?"Excel":"CSV")+"）")}
+ catch(e){toast("匯出失敗："+((e&&e.message)||"請稍後再試"))}}
+
+/* ---------- 股票買賣 ---------- */
+let sDir="buy";
+function addOpt(sel,v,t){const o=document.createElement("option");o.value=v;o.textContent=t;sel.appendChild(o)}
+function sFill(){const stks=S.accs.filter(a=>a.k==="股票"),sel=$("sAcc"),b=balances(),TC=tradeCalc(),sh=a=>TC.st[a.n]?TC.st[a.n].sh:(a.sh||0);
+ const sig=JSON.stringify(stks.map(a=>[a.n,sh(a),Math.round(b[a.n]||0)]));if(sel.dataset.sig===sig)return;
+ const pv=sel.value;sel.dataset.sig=sig;sel.innerHTML="";
+ if(!stks.length)addOpt(sel,"","尚無股票帳戶（請到「設定」新增）");
+ else stks.forEach(a=>addOpt(sel,a.n,a.n+(sh(a)>0?"（持股 "+fq(sh(a))+" 股）":"（尚無持股）")));
+ if([...sel.options].some(o=>o.value===pv))sel.value=pv}
+function updS(){sFill();const st=AC($("sAcc").value),c=st?st.c:"TWD",buy=sDir==="buy",pay=$("sPay"),pv=pay.value;
+ if(pay.dataset.f!==c){fillAcc(pay,a=>a.c===c&&(a.k==="銀行帳戶"||(c!=="TWD"&&a.k==="外幣帳戶")));pay.dataset.f=c;if([...pay.options].some(o=>o.value===pv))pay.value=pv}
+ $("sPayL").textContent=buy?"付款銀行帳戶":"入帳銀行帳戶";$("sTaxW").classList.toggle("hide",buy);$("sDdW").classList.toggle("hide",$("sStl").value!=="1");
+ $("sAmtL").textContent="交割金額（"+c+"）";
+ $("sHint").textContent=buy?"買進：交割金額 = 股數 × 成交價 + 手續費。交割後才從付款帳戶扣款、增加股票成本；手續費自動計為支出。":"賣出：交割金額 = 股數 × 成交價 − 手續費 − 證交稅。交割後才增加入帳帳戶、減少股票成本；賣出損益自動計為收入或支出。"}
+function calcS(){const sh=parseFloat($("sSh").value)||0,px=parseFloat($("sPx").value)||0,fee=parseFloat($("sFee").value)||0,tax=sDir==="sell"?(parseFloat($("sTax").value)||0):0;
+ if(sh>0&&px>0){const g=sh*px;$("sAmt").value=Math.round((sDir==="buy"?g+fee:g-fee-tax)*100)/100}}
+function setS(d){sDir=d;document.querySelectorAll("#sDirSeg button").forEach(b=>b.classList.toggle("on",b.dataset.d===d));updS();calcS()}
+function resetS(){trEdit=null;["sSh","sPx","sFee","sTax","sAmt","sDd","sNote"].forEach(i=>$(i).value="");$("sStl").value="1";$("sDate").value=today();
+ $("sSave").textContent="記錄買賣";$("sFT").textContent="股票買賣";$("sCancel").classList.add("hide");updS()}
+async function persist(t,o){
+ if(o){if(o.pending){const i=pend.findIndex(p=>p.id===o.id);if(i<0){toast("這筆剛完成同步，請重新點選編輯");return false}pend[i]={...t,id:o.id,pending:true};sv("ledger:pend",pend)}
+  else{if(!col){toast("需要連線才能修改已同步的紀錄");return false}try{await col.doc(o.id).set(t)}catch(e){toast("修改失敗，請稍後再試");return false}}}
+ else{t.id="L"+t.ts+Math.random().toString(36).slice(2,6);t.pending=true;pend.push(t);sv("ledger:pend",pend)}
+ return true}
+async function saveS(){const st=$("sAcc").value,pay=$("sPay").value,sh=parseFloat($("sSh").value),px=parseFloat($("sPx").value),amount=parseFloat($("sAmt").value),buy=sDir==="buy";
+ if(!st){toast("請先到「設定」新增股票帳戶");return}
+ if(!pay){toast("請先選擇"+(buy?"付款":"入帳")+"銀行帳戶（需先在「設定」新增銀行帳戶類型的帳戶）");return}
+ if(!(sh>0)){$("sSh").focus();return}if(!(px>0)){$("sPx").focus();return}if(!(amount>0)){$("sAmt").focus();return}
+ const date=$("sDate").value||today();
+ const t={type:"轉帳",cat:"儲蓄／投資",amount,acc:buy?pay:st,to:buy?st:pay,date,note:$("sNote").value.trim(),ts:trEdit?trEdit.ts:Date.now(),trade:sDir,shares:sh,price:px,fee:parseFloat($("sFee").value)||0};
+ if(!buy)t.tax=parseFloat($("sTax").value)||0;
+ t.stl=$("sStl").value==="1"?1:0;if(t.stl)t.dd=$("sDd").value||date;
+ const c=ccyOf(st);if(c!=="TWD"){if(!fx(c)){toast("尚無 "+c+" 匯率：請先用轉帳記錄換匯，或在帳戶設定填寫期初匯率");return}t.c=c;t.fx=(trEdit&&trEdit.c===c&&trEdit.fx)||fx(c)}
+ const was=!!trEdit;if(!await persist(t,trEdit))return;
+ resetS();toast(was?"已更新":"已記錄");render();if(!was)flush()}
+function editTrade(t){trEdit=t;show("stk");sDir=t.trade;document.querySelectorAll("#sDirSeg button").forEach(b=>b.classList.toggle("on",b.dataset.d===sDir));
+ const buy=sDir==="buy";setSel($("sAcc"),buy?t.to:t.acc);updS();setSel($("sPay"),buy?t.acc:t.to);
+ $("sSh").value=t.shares||"";$("sPx").value=t.price||"";$("sFee").value=t.fee||"";$("sTax").value=t.tax||"";$("sAmt").value=t.amount;
+ $("sStl").value=t.stl?"1":"0";$("sDd").value=t.dd||"";$("sDate").value=t.date;$("sNote").value=t.note||"";updS();
+ $("sSave").textContent="儲存變更";$("sFT").textContent="編輯買賣紀錄";$("sCancel").classList.remove("hide");$("sSh").scrollIntoView({behavior:"smooth",block:"center"})}
+function renderStk(){sFill();const b=balances(),TC=tradeCalc(),h=$("sHold"),stks=S.accs.filter(a=>a.k==="股票");h.innerHTML="";
+ stks.forEach(a=>{const sh=TC.st[a.n]?TC.st[a.n].sh:(a.sh||0),cost=b[a.n]||0,d=mk("div",null,"item"),l=mk("div");l.style.flex="1";
+  l.style.cursor="pointer";const det=mk("small",(sh>0?"均價 "+fq(cost/sh)+"・":"")+"成本 "+fq(cost)+(a.c!=="TWD"?"・"+a.c+"（折合台幣約 "+fmt(cost*fx(a.c))+"）":""),"hide");
+  l.append(mk("span",a.n),det);l.onclick=()=>det.classList.toggle("hide");
+  d.append(l,mk("b",sh>0?fq(sh)+" 股":"尚無持股"));h.append(d)});
+ if(!stks.length)h.innerHTML='<div class="msg">尚無股票帳戶，請到「設定」新增類型為股票的帳戶</div>';
+ const L=all().filter(t=>t.trade),lb=$("sList");lb.innerHTML="";L.forEach(t=>lb.appendChild(row(t,true)));
+ if(!L.length)lb.innerHTML='<div class="msg">還沒有買賣紀錄</div>'}
+
+/* ---------- 淨資產 ---------- */
+function calcAvg(){const st={},g=c=>st[c]||(st[c]={q:0,c:0});
+ const av=c=>{if(c==="TWD")return 1;const s=g(c);return s.q>0?s.c/s.q:(S.rates[c]||0)};
+ const add=(c,q,cost)=>{if(c==="TWD")return;const s=g(c);s.q+=q;s.c+=cost;if(s.q<=1e-9){s.q=0;s.c=0}};
+ S.accs.forEach(a=>{if(a.c!=="TWD"&&a.o>0)add(a.c,a.o,a.o*(S.rates[a.c]||0))});
+ cloud.concat(pend).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0)).forEach(t=>{const c=ccyOf(t.acc);
+  if(t.type==="轉帳"){const cost=t.amount*av(c);add(c,-t.amount,-cost);add(ccyOf(t.to),t.amt2||t.amount,cost)}
+  else{const s=t.type==="收入"?1:-1;add(c,s*t.amount,s*t.amount*av(c))}});
+ const r={};Object.keys(st).forEach(c=>{if(st[c].q>0)r[c]=st[c].c/st[c].q});AVG=r}
+function tradeCalc(){const eff=[],der=[],st={};
+ const sg=n=>st[n]||(st[n]={sh:+(AC(n)||{}).sh||0,cost:+(AC(n)||{}).o||0});
+ cloud.concat(pend).filter(t=>t.trade&&t.stl).sort((a,b)=>(a.dd||a.date).localeCompare(b.dd||b.date)||(a.ts||0)-(b.ts||0)).forEach(t=>{
+  const d=t.dd||t.date,gross=t.shares*t.price,cc=ccyOf(t.acc),ex=cc!=="TWD"?{c:cc,fx:fx(cc)}:{};
+  if(t.trade==="buy"){const s=sg(t.to);s.sh+=t.shares;s.cost+=gross;eff.push([t.acc,-t.amount],[t.to,gross]);
+   if(t.amount-gross>0.005)der.push({id:"d"+t.id+"f",type:"支出",cat:"交易手續費",amount:t.amount-gross,acc:t.acc,date:d,ts:t.ts,note:"買進 "+t.to,derived:1,...ex})}
+  else{const s=sg(t.acc),cs=s.sh>0?Math.min(s.cost,s.cost/s.sh*t.shares):Math.min(s.cost,gross);s.sh=Math.max(0,s.sh-t.shares);s.cost-=cs;
+   eff.push([t.acc,-cs],[t.to,t.amount]);const p=t.amount-cs;
+   if(Math.abs(p)>0.005)der.push({id:"d"+t.id+"p",type:p>0?"收入":"支出",cat:"投資損益",amount:Math.abs(p),acc:t.to,date:d,ts:t.ts,note:"賣出 "+t.acc,derived:1,...ex})}});
+ return{eff,der,st}}
+const allD=()=>all().concat(tradeCalc().der).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
+function balances(){const b={};S.accs.forEach(a=>b[a.n]=+a.o||0);const g=n=>{if(!(n in b))b[n]=0};
+ all().forEach(t=>{g(t.acc);if(t.trade)return;if(t.type==="收入")b[t.acc]+=t.amount;else if(t.type==="支出")b[t.acc]-=t.amount;else if(t.type==="轉帳"){b[t.acc]-=t.amount;g(t.to);b[t.to]+=(t.amt2||t.amount)}lines(t).forEach(x=>{if(x.sd){const s=x.sa||t.acc;g(s);b[s]+=t.type==="支出"?x.a:-x.a}})});tradeCalc().eff.forEach(([n,d])=>{g(n);b[n]+=d});return b}
+function accr(a,bal){if(!a.apr||!a.start)return 0;const e=a.end&&a.end<today()?a.end:today();const d=(new Date(e)-new Date(a.start))/864e5;return d>0?bal*a.apr/100*d/365:0}
+function renderNet(){const b=balances(),TC=tradeCalc();let pos=0,neg=0,pl=0,hasS=false,miss=false;const grp={cash:$("nCash"),acc:$("nAcc"),fx:$("nFx"),stk:$("nStk")},gt={cash:0,acc:0,fx:0,stk:0};Object.values(grp).forEach(e=>e.innerHTML="");
+ const gk0=a=>a.gone?"acc":a.k==="現金"?"cash":a.k==="股票"?"stk":(a.k==="外幣現鈔"||a.k==="外幣帳戶")?"fx":"acc";
+ const od={};all().forEach(t=>openL(t).forEach(x=>{od[t.acc]=(od[t.acc]||0)+(t.type==="收入"?x.a:-x.a)}));
+ const names=S.accs.map(a=>a.n).concat(Object.keys(b).filter(n=>!AC(n)).sort(cmp));
+ names.forEach(n=>{const a=AC(n)||{n,k:"現金",c:"TWD",gone:1},bal=b[n]||0,f=fx(a.c);if(!f)miss=true;
+  let v=bal*f;const sub=[];sub.push(a.k);if(od[n])sub.push("含未結清代墊／代收 "+(od[n]>0?"+":"−")+fq(Math.abs(od[n])));if(a.c!=="TWD")sub.push(a.c+" "+fq(bal)+(f?"・平均匯率 "+fq(f):"・尚無匯率"));
+  if(a.k==="股票"){sub.push("成本 "+fq(bal));const sh=TC.st[n]?TC.st[n].sh:(a.sh||0);if(sh>0)sub.push("持股 "+fq(sh)+" 股")}
+  if(a.k==="定存"){const ac=accr(a,bal);v=(bal+ac)*f;sub.push("本金 "+fq(bal));if(a.apr)sub.push("年利率 "+a.apr+"%");
+   if(a.end){const dl=Math.ceil((new Date(a.end)-new Date(today()))/864e5);sub.push("到期 "+a.end+(dl>=0?"（剩 "+dl+" 天）":"（已到期）"));
+    if(a.start&&a.apr)sub.push("到期利息約 "+fq(bal*a.apr/100*(new Date(a.end)-new Date(a.start))/864e5/365))}}
+  if(v>=0)pos+=v;else neg+=v;
+  const d=mk("div",null,"item"),l=mk("div");l.style.flex="1";l.append(mk("span",a.n+(a.gone?"（已移除）":"")),mk("small",(a.k==="外幣現鈔"||a.k==="外幣帳戶")?a.c+" "+fq(bal):a.k==="股票"?(()=>{const sh=TC.st[n]?TC.st[n].sh:(a.sh||0);return sh>0?fq(sh)+" 股":"尚無持股"})():sub.join("・")));
+  if(!a.gone){l.style.cursor="pointer";l.onclick=()=>editAcc(n)}
+  const gk=gk0(a);d.dataset.n=n;if(!a.gone)d.append(dragH(d,grp[gk],ord=>{const names=ord.filter(x=>AC(x));if(!names.length)return;
+   const set=new Set(names),cur=S.accs.filter(y=>set.has(y.n)).map(y=>y.n);if(names.join("\n")===cur.join("\n"))return;
+   const q=names.map(x=>AC(x));let t=0;S.accs=S.accs.map(y=>set.has(y.n)?q[t++]:y);commit()}));
+  d.append(l,mk("b",fmt(v),v<0?"exp":""));
+  gt[gk]+=v;grp[gk].append(d)});
+ const em={cash:"尚無現金帳戶，請到「設定」新增類型為現金的帳戶",acc:"尚無銀行、信用卡或定存帳戶，請到「設定」新增",fx:"尚無外幣帳戶，請到「設定」新增類型為外幣現鈔或外幣帳戶的帳戶",stk:"尚無股票帳戶，請到「設定」新增類型為股票的帳戶"},tid={cash:"nCashT",acc:"nAccT",fx:"nFxT",stk:"nStkT"};
+ Object.keys(grp).forEach(k=>{if(!grp[k].children.length)grp[k].innerHTML='<div class="msg">'+em[k]+'</div>';$(tid[k]).textContent=fmt(gt[k])});
+ let rc=0,py=0;const rl=$("nRec");rl.innerHTML="";const opens=[];all().forEach(t=>openL(t).forEach(x=>opens.push([t,x])));
+ opens.forEach(([t,x])=>{const ra=x.a,v=tw(t)*ra/t.amount;if(t.type==="支出")rc+=v;else py+=v;
+  const d=mk("div",null,"item"),l=mk("div");l.style.flex="1";l.append(mk("span",(t.type==="支出"?"應收・":"應付・")+(x.n?x.n+"・":"")+t.cat+(t.note?"・"+t.note:"")),mk("small",t.date+(t.due?"・預計 "+t.due+(t.due<today()?"（已逾期）":""):"")+"・"+t.acc));
+  d.append(l,mk("b",t.c?t.c+" "+fq(ra):fmt(ra),t.type==="支出"?"inc":"exp"),settleBtn(t,x.i));rl.append(d)});
+ $("nRecT").textContent=[rc?"應收 "+fmt(rc):"",py?"應付 "+fmt(py):""].filter(Boolean).join("・");$("nRecC").classList.toggle("hide",!opens.length);
+ const il=$("nInst");il.innerHTML="";const ins=all().filter(t=>t.type==="支出"&&t.inst>1).map(t=>{const a=new Date(t.date),n=new Date(),m=(n.getFullYear()-a.getFullYear())*12+n.getMonth()-a.getMonth();return{t,left:t.inst-Math.max(0,m)}}).filter(x=>x.left>0);
+ let per=0;ins.forEach(({t,left})=>{const p=tw(t)/t.inst;per+=p;const d=mk("div",null,"item"),l=mk("div");l.style.flex="1";
+  l.append(mk("span",t.cat+(t.note?"・"+t.note:"")),mk("small",t.acc+"・"+t.date+"・剩 "+left+" 期／共 "+t.inst+" 期"));d.append(l,mk("b",fmt(p)+" /期"));il.append(d)});
+ if(ins.length)il.append(mk("p","每月分期合計約 "+fmt(per)+"（依消費日估算，實際以帳單為準）","mut"));
+ $("nInstT").textContent=ins.length?"每月約 "+fmt(per):"";$("nInstC").classList.toggle("hide",!ins.length);
+ const tl=$("nTr");tl.innerHTML="";const trs=all().filter(t=>t.trade&&!t.stl);
+ trs.forEach(t=>{const d=mk("div",null,"item"),l=mk("div");l.style.flex="1";l.append(mk("span",(t.trade==="buy"?"買進・":"賣出・")+(t.trade==="buy"?t.to:t.acc)),mk("small",t.date+"・"+fq(t.shares)+" 股 @ "+fq(t.price)+"・交割金額 "+fq(t.amount)));d.append(l,tradeBtn(t));tl.append(d)});
+ $("nTrT").textContent=trs.length?trs.length+" 筆":"";$("nTrC").classList.toggle("hide",!trs.length);
+ $("nA").textContent=fmt(pos+rc);$("nL").textContent=fmt(-neg+py);$("nN").textContent=fmt(pos+neg+rc-py);
+ $("nP").textContent=(rc||py?"含應收 "+fmt(rc)+"・應付 "+fmt(py)+"　":"")+(hasS?"股票未實現損益："+(pl>=0?"+":"−")+fmt(Math.abs(pl)):"")+(miss?"　有帳戶未設匯率，未計入":"")}
+
+/* ---------- 設定 ---------- */
+function accKind(){const k=$("aK").value,foreign=k==="外幣現鈔"||k==="外幣帳戶";
+ $("aShW").classList.toggle("hide",k!=="股票");$("aDep").classList.toggle("hide",k!=="定存");$("aCW").classList.toggle("hide",TWK.includes(k));
+ if(TWK.includes(k))$("aC").value="TWD";else if(foreign&&$("aC").value==="TWD")$("aC").value="";else if(!foreign&&!$("aC").value)$("aC").value="TWD";
+ $("aOL").textContent=k==="股票"?"持有成本（投入金額）":k==="定存"?"本金":k==="信用卡"?"期初餘額（已刷未繳請填負數）":"期初餘額";syncRate()}
+function syncRate(){const c=$("aC").value.trim().toUpperCase();$("aRW").classList.toggle("hide",!c||c==="TWD");$("aR").value=(!c||c==="TWD")?"":(S.rates[c]||"")}
+function resetAcc(){accEdit=null;$("aN").disabled=false;["aN","aO","aSh","aApr","aS","aE"].forEach(i=>$(i).value="");
+ $("aK").value="現金";$("aC").value="TWD";accKind();$("aSave").textContent="新增帳戶";$("aFT").textContent="新增帳戶";$("aCancel").classList.add("hide")}
+function saveAcc(){const n=$("aN").value.trim(),k=$("aK").value,c=TWK.includes(k)?"TWD":$("aC").value.trim().toUpperCase();
+ if(!n){$("aN").focus();return}if(!/^[A-Z]{3}$/.test(c)){$("aC").focus();toast("請輸入 3 碼幣別代碼，例如 USD");return}if(!accEdit&&AC(n)){toast("已有同名帳戶");return}
+ const r=parseFloat($("aR").value);if(c!=="TWD"&&(parseFloat($("aO").value)||0)>0&&!(r>0)){$("aR").focus();toast("請填寫期初匯率");return}
+ const a={n,k,c,o:parseFloat($("aO").value)||0};
+ 
+ if(k==="股票")a.sh=parseFloat($("aSh").value)||0;
+ if(k==="定存"){a.apr=parseFloat($("aApr").value)||0;a.start=$("aS").value;a.end=$("aE").value}
+ if(c!=="TWD"){if(r>0)S.rates[c]=r;else if(!(a.o>0)&&!S.accs.some(x=>x.n!==(accEdit||n)&&x.c===c&&x.o>0))delete S.rates[c]}
+ const i=S.accs.findIndex(x=>x.n===(accEdit||n));if(i>=0)S.accs[i]=a;else S.accs.push(a);
+ resetAcc();commit();toast("已儲存")}
+function editAcc(n){const a=AC(n);if(!a)return;show("set");accEdit=n;$("aN").value=n;$("aN").disabled=true;$("aK").value=a.k;$("aC").value=a.c;accKind();
+ $("aO").value=a.o||"";$("aSh").value=a.sh||"";$("aApr").value=a.apr||"";$("aS").value=a.start||"";$("aE").value=a.end||"";
+ $("aSave").textContent="儲存變更";$("aFT").textContent="編輯帳戶："+n;$("aCancel").classList.remove("hide");$("aO").scrollIntoView({behavior:"smooth",block:"center"})}
+function dragH(r,c,done){const h=mk("span","☰","grip");h.setAttribute("aria-label","拖曳排序");
+ h.onpointerdown=e=>{e.preventDefault();r.classList.add("drag");
+  const mv=ev=>{for(const o of c.querySelectorAll(".item")){if(o===r)continue;const b=o.getBoundingClientRect();
+    if(ev.clientY>b.top&&ev.clientY<b.bottom){if(ev.clientY<b.top+b.height/2)o.before(r);else o.after(r);break}}},
+   up=()=>{document.removeEventListener("pointermove",mv);document.removeEventListener("pointerup",up);document.removeEventListener("pointercancel",up);r.classList.remove("drag");
+    done([...c.querySelectorAll(".item")].map(x=>x.dataset.n))};
+  document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up)};return h}
+function listCard(title,k){const list=S.cats[k],c=mk("div",null,"card");c.append(mk("b",title));
+ [...list].forEach(n=>{const r=mk("div",null,"item"),s=mk("span",n);s.style.flex="1";r.dataset.n=n;
+  r.append(dragH(r,c,ord=>{if(ord.join("\n")!==list.join("\n")){list.splice(0,list.length,...ord);commit()}}));
+  r.append(s,delBtn(()=>{const k=list.indexOf(n);if(k>=0)list.splice(k,1);commit()}));c.append(r)});
+ const ar=mk("div",null,"top");ar.style.marginTop="10px";const inp=document.createElement("input");inp.placeholder="自行輸入新項目";inp.maxLength=12;
+ const go=mk("button","新增","ghost");const add=()=>{const v=inp.value.trim();if(!v||list.includes(v))return;list.push(v);commit()};
+ go.onclick=add;inp.onkeydown=e=>{if(e.key==="Enter")add()};ar.append(inp,go);c.append(ar);return c}
+function renderSet(){acctRender();const a=$("setCat");a.innerHTML="";a.append(listCard("支出分類","支出"),listCard("收入分類","收入"));
+ const b=$("setAcc");b.innerHTML="";
+ KINDS.forEach(k=>{const idx=S.accs.map((a,n)=>n).filter(n=>S.accs[n].k===k);if(!idx.length)return;
+  const c=mk("div",null,"card");c.append(mk("b",k+"（"+idx.length+"）"));
+  idx.forEach(xi=>{const x=S.accs[xi],r=mk("div",null,"item"),l=mk("div");l.style.cssText="flex:1;cursor:pointer";r.dataset.n=x.n;
+   r.append(dragH(r,c,ord=>{const grp=S.accs.filter(y=>y.k===k),cur=grp.map(y=>y.n);if(ord.join("\n")===cur.join("\n"))return;
+    const m=Object.fromEntries(grp.map(y=>[y.n,y])),q=ord.map(n=>m[n]);let t=0;S.accs=S.accs.map(y=>y.k===k?q[t++]:y);commit()}));
+   l.append(mk("span",x.n),mk("small",(x.c!=="TWD"?x.c+"・":"")+"點此編輯"));l.onclick=()=>editAcc(x.n);
+   r.append(l,delBtn(()=>{S.accs=S.accs.filter(y=>y.n!==x.n);if(accEdit===x.n)resetAcc();commit()}));c.append(r)});
+  b.append(c)});
+ if(!S.accs.length){const c=mk("div",null,"card");c.append(mk("b","收付款帳戶"),mk("div","尚無帳戶，請從下方新增","msg"));b.append(c)}
+ const rb=$("setRate");rb.innerHTML="";const cs=[...new Set(S.accs.map(x=>x.c).concat(Object.keys(S.rates)).filter(x=>x&&x!=="TWD"))];
+ if(cs.length){const rc=mk("div",null,"card");rc.append(mk("b","外幣匯率"));
+  cs.forEach(cu=>{const r=mk("div",null,"item"),l=mk("div");l.style.flex="1";l.append(mk("span",cu),mk("small",S.rates[cu]?"期初匯率 "+fq(S.rates[cu]):"無期初匯率"));
+   r.append(l,mk("b",AVG[cu]?"平均 "+fq(AVG[cu]):"尚無平均匯率"));
+   if(S.rates[cu])r.append(delBtn(()=>{if(S.accs.some(x=>x.c===cu&&x.o>0)){toast("「"+cu+"」帳戶有期初餘額，需保留期初匯率");return}delete S.rates[cu];commit()}));
+   rc.append(r)});
+  rc.append(mk("p","平均匯率依「轉帳」換匯紀錄以加權平均成本自動計算。期初匯率只用於帳戶的期初餘額，可按 ✕ 刪除。","mut"));rb.append(rc)}}
+
+/* ---------- 版面 ---------- */
+function render(){calcAvg();if(!unlocked)return;
+ const rc=$("recent");rc.innerHTML="";all().slice(0,5).forEach(t=>rc.appendChild(row(t,false)));if(!cloud.length&&!pend.length)rc.innerHTML='<div class="msg">還沒有紀錄</div>';
+ renderQ();renderNet();renderStk()}
+function show(v){if(v!=="add"&&txEdit)resetTx();if(v!=="stk"&&trEdit)resetS();["add","qry","net","stk","set"].forEach(k=>$("v-"+k).classList.toggle("hide",k!==v));
+ document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));render();if(v==="set")renderSet()}
+function init(){
+ S=norm(ls("ledger:settings",{}));pend=ls("ledger:pend",[]);cloud=ls("ledger:cloud",[]);
+ const seg=$("typeSeg");["支出","收入","轉帳"].forEach(t=>{const b=mk("button",t);b.dataset.t=t;b.onclick=()=>setType(t);seg.append(b)});
+ fill($("aK"),KINDS);$("aK").onchange=accKind;$("aC").oninput=$("aC").onchange=syncRate;
+ $("date").value=today();refillSel();setType("支出");resetAcc();$("sDate").value=today();updS();
+ $("acc").onchange=$("to").onchange=$("cat").onchange=updAmt;$("amt").oninput=()=>syncRt("amt");$("rt").oninput=()=>syncRt("rt");$("amt2").oninput=()=>syncRt("amt2");$("st").onchange=$("inst").onchange=updX;
+ $("save").onclick=saveTx;$("txCancel").onclick=()=>{resetTx();show("qry")};$("dOk").onclick=()=>{const t=sT;$("dlg").classList.add("hide");if(t){if(sMode==="trade")settleTrade(t,$("dD").value||today());else settle(t,$("dA").value,$("dD").value||today(),sIdx)}};$("dNo").onclick=()=>$("dlg").classList.add("hide");$("aSave").onclick=saveAcc;$("aCancel").onclick=resetAcc;
+ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.v));
+ document.querySelectorAll(".fold").forEach(h=>h.onclick=()=>{const b=$(h.dataset.b),open=b.classList.toggle("hide")===false;h.querySelector(".ar").textContent=open?"▾":"▸"});
+ $("sAcc").onchange=updS;$("sStl").onchange=updS;["sSh","sPx","sFee","sTax"].forEach(i=>$(i).oninput=calcS);
+ document.querySelectorAll("#sDirSeg button").forEach(b=>b.onclick=()=>setS(b.dataset.d));$("sSave").onclick=saveS;$("sCancel").onclick=()=>resetS();
+ document.querySelectorAll("#qSeg button").forEach(b=>b.onclick=()=>setQ(b.dataset.m));
+ $("qIn").onchange=$("qIn").oninput=renderQ;$("qT").onchange=renderQ;
+ $("exQ").onclick=()=>exp(qRows().filter(qf),"ledger_"+$("qIn").value+".csv");
+ $("exA").onclick=()=>exp(allD(),"ledger_all_"+today()+".csv");
+ $("p1").oninput=()=>{$("p1").value=$("p1").value.replace(/\D/g,"").slice(0,6);if(lmode==="enter"&&$("p1").value.length===6)lockGo()};
+ $("p2").oninput=()=>{$("p2").value=$("p2").value.replace(/\D/g,"").slice(0,6)};
+ ["cp0","cp1","cp2"].forEach(i=>$(i).oninput=()=>{$(i).value=$(i).value.replace(/\D/g,"").slice(0,6)});
+ $("rcvAdd").onclick=()=>addRcvRow();$("bkGo").onclick=backup;$("rsGo").onclick=restore;$("acctBtn").onclick=acctClick;$("lGo").onclick=lockGo;$("cpGo").onclick=changePin;$("lockNow").onclick=lockNow;
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)hiddenAt=Date.now();else if(unlocked&&S.pin&&Date.now()-hiddenAt>6e4)lockNow()});
+ setTimeout(()=>{if(!window.FB)status("無法載入雲端服務，請確認網路連線")},8000);setQ("月");gate();addEventListener("online",connect);setInterval(connect,30000);connect()}
+init();
+</script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithPopup,GoogleAuthProvider,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {initializeFirestore,collection,doc,setDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const app=initializeApp({apiKey:"AIzaSyB4-JXVcUd23Roebhef6UTSiX609aEKmVQ",authDomain:"account-abby.firebaseapp.com",projectId:"account-abby",storageBucket:"account-abby.firebasestorage.app",messagingSenderId:"1012653603392",appId:"1:1012653603392:web:4258d51a4a5506e7cfbda5"}),auth=getAuth(app),fs=initializeFirestore(app,{ignoreUndefinedProperties:true});
+const tmo=(p,ms=12000)=>navigator.onLine?Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),ms))]):Promise.reject(new Error("offline"));
+window.FB={
+ login:()=>signInWithPopup(auth,new GoogleAuthProvider()),
+ logout:()=>signOut(auth),
+ bind(uid){const c=collection(fs,"users",uid,"tx"),sd=doc(fs,"users",uid,"meta","settings");
+  return{col:{onSnapshot:(ok,er)=>onSnapshot(c,ok,er),doc:id=>({set:d=>tmo(setDoc(doc(c,id),d)),delete:()=>tmo(deleteDoc(doc(c,id)))})},
+   sdoc:{set:d=>tmo(setDoc(sd,d)),onSnapshot:(ok,er)=>onSnapshot(sd,ok,er)}}}};
+onAuthStateChanged(auth,u=>window.onAuth(u?{uid:u.uid,email:u.email}:null));
+</script>
+</body>
+</html>
