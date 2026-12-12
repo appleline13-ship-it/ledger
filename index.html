@@ -393,7 +393,7 @@ function qRows(){const p=$("qIn").value;return p?allD().filter(t=>t.date.startsW
 function renderQ(){const M=qRows();
  const I=M.filter(t=>t.type==="收入").reduce((s,t)=>s+expOf(t),0),E=M.filter(t=>t.type==="支出").reduce((s,t)=>s+expOf(t),0);
  $("sI").textContent=fmt(I);$("sE").textContent=fmt(E);$("sB").textContent=fmt(I-E);
- $("rate").textContent=(I>0?"儲蓄率 "+Math.round((I-E)/I*100)+"%（建議至少 20%）":"此期間尚無收入紀錄")+(M.some(t=>t.c)?"・外幣依記帳當時匯率折合台幣":"")+(M.some(isRv)?"・代墊／代收款不計入收支":"");
+ $("rate").textContent=M.some(t=>t.c)?"外幣依記帳當時匯率折合台幣":"";
  const by={};M.filter(t=>t.type==="支出"&&expOf(t)>0).forEach(t=>by[t.cat]=(by[t.cat]||0)+expOf(t));
  const cr=$("catRep");cr.innerHTML="";const ent=Object.entries(by).sort((a,b)=>b[1]-a[1]);
  ent.forEach(([c,v])=>{const d=mk("div");d.style.marginTop="10px";const h=mk("div");h.style.cssText="display:flex;justify-content:space-between";
