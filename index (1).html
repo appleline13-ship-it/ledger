@@ -51,6 +51,7 @@ select{text-overflow:ellipsis}
 .item.tx5{grid-template-columns:1fr 96px 160px}
 .ops{display:flex;gap:2px;justify-content:flex-end}
 .ops button,.ops span{display:block;padding:6px 0;text-align:center;white-space:nowrap;font-size:14px}
+.item.tx5.q{grid-template-columns:1fr 96px 112px}.item.tx5.r{grid-template-columns:1fr 96px 52px}.item.q .ops>:nth-child(1){width:60px}.item.q .ops>:nth-child(2){width:48px}
 .ops>:nth-child(1){width:44px}.ops>:nth-child(2){width:60px}.ops>:nth-child(3){width:48px}
 @media (max-width:560px){.item.tx5{grid-template-columns:1fr auto}.item.tx5 .ops{grid-column:1/-1}}
 .fold{cursor:pointer;user-select:none}.fold>b:first-child{flex:1}.ar{font-style:normal;color:var(--mut)}
@@ -106,6 +107,7 @@ select{text-overflow:ellipsis}
 <section id="v-qry" class="hide">
   <div class="seg" id="qSeg"><button data-m="年">年</button><button data-m="月" class="on">月</button><button data-m="日">日</button></div>
   <div class="top"><input id="qIn" style="flex:1"><select id="qT" style="width:auto"><option value="">全部類型</option><option>收入</option><option>支出</option><option>轉帳</option><option>應收/應付</option></select></div>
+  <div class="top" style="margin-top:8px"><select id="qK" style="flex:1"><option value="">全部帳戶類型</option></select></div>
   <div class="card"><div class="sum">
     <div><span>收入</span><b class="inc" id="sI">0</b></div>
     <div><span>支出</span><b class="exp" id="sE">0</b></div>
@@ -375,13 +377,18 @@ function row(t,btn){const d=mk("div",null,"item tx"),l=mk("div");
  const sp=mk("span",t.cat+(t.note?"・"+t.note:""));if(t.derived)sp.append(mk("em","自動","tag"));if(t.trade&&!t.stl)sp.append(mk("em","待交割","tag"));if(isRv(t))sp.append(mk("em",hasOpen(t)?(t.type==="支出"?"應收":"應付"):(t.type==="支出"?"已收回":"已還款"),"tag"));if(t.inst)sp.append(mk("em","分"+t.inst+"期","tag"));
  l.append(sp,mk("small",(t.pending?"⏳ 待同步・":"")+t.date+"・"+t.acc+(t.type==="轉帳"?" → "+t.to+(t.amt2?"（"+fq(t.amt2)+"）":"")+(t.rt?"・匯率 "+fq(t.rt):"")+(t.trade?"・"+(t.trade==="buy"?"買進 ":"賣出 ")+fq(t.shares)+" 股 @ "+fq(t.price)+(t.fee?"・手續費 "+fq(t.fee):"")+(t.stl?"・交割 "+(t.dd||t.date):"・尚未交割"):""):"")+(isRv(t)?"・"+(t.type==="支出"?"應收 ":"應付 ")+lines(t).map(x=>(x.n?x.n+" ":"")+fq(x.a)+(x.sd?"✓":"")).join("、"):"")+(hasOpen(t)&&t.due?"・預計 "+t.due:"")+(t.inst?"・每期約 "+fmt(t.amount/t.inst):"")));
  const m=mk("b",(t.type==="收入"?"+":t.type==="支出"?"−":"")+(t.c?t.c+" "+fq(t.amount):fmt(t.amount)),t.type==="收入"?"inc":t.type==="支出"?"exp":"");
- d.append(l,m);if(btn&&!t.derived){d.classList.add("tx5");const ops=mk("div",null,"ops"),e=mk("button","編輯");e.style.color="var(--acc)";e.onclick=()=>editTx(t);ops.append(e);
+ d.append(l,m);if(btn&&!t.derived){d.classList.add("tx5");if(btn==="q"||btn==="r")d.classList.add(btn);const ops=mk("div",null,"ops"),e=mk("button","編輯");e.style.color="var(--acc)";e.onclick=()=>editTx(t);
+  if(btn==="r"){ops.append(e);d.append(ops);return d}
+  if(btn!=="q")ops.append(e);
   const ol=openL(t);ops.append(ol.length===1?settleBtn(t,ol[0].i):ol.length>1?(()=>{const x=mk("button","待結 "+ol.length+" 人");x.style.color="var(--acc)";x.onclick=()=>show("net");return x})():(t.trade&&!t.stl?tradeBtn(t):mk("span")));ops.append(delBtn(()=>del(t)));d.append(ops)}return d}
 
 /* ---------- 帳務查詢 ---------- */
 function setQ(m){qMode=m;document.querySelectorAll("#qSeg button").forEach(b=>b.classList.toggle("on",b.dataset.m===m));
  const q=$("qIn"),n=today();q.type=m==="年"?"number":m==="月"?"month":"date";q.value=m==="年"?n.slice(0,4):m==="月"?n.slice(0,7):n;renderQ()}
-const qf=t=>{const f=$("qT").value;return !f||(f==="應收/應付"?isRv(t)&&t.type!=="轉帳":t.type===f&&!(isRv(t)&&rcvOf(t)>=t.amount))};
+const kindOf=n=>(AC(n)||{}).k;
+const qf=t=>{const f=$("qT").value,k=$("qK").value;
+ if(k&&![t.acc,t.to].some(n=>n&&kindOf(n)===k))return false;
+ return !f||(f==="應收/應付"?isRv(t)&&t.type!=="轉帳":t.type===f&&!(isRv(t)&&rcvOf(t)>=t.amount))};
 function qRows(){const p=$("qIn").value;return p?allD().filter(t=>t.date.startsWith(p)):[]}
 function renderQ(){const M=qRows();
  const I=M.filter(t=>t.type==="收入").reduce((s,t)=>s+expOf(t),0),E=M.filter(t=>t.type==="支出").reduce((s,t)=>s+expOf(t),0);
@@ -394,7 +401,7 @@ function renderQ(){const M=qRows();
   const br=mk("div",null,"bar"),i=mk("i");i.style.width=(v/ent[0][1]*100)+"%";br.append(i);d.append(h,br);cr.append(d)});
  if(!ent.length)cr.innerHTML='<div class="msg">此期間沒有支出</div>';
  const L=M.filter(qf),lb=$("qList");lb.innerHTML="";
- $("qCnt").textContent="明細（"+L.length+" 筆）";L.forEach(t=>lb.appendChild(row(t,true)));
+ $("qCnt").textContent="明細（"+L.length+" 筆）";L.forEach(t=>lb.appendChild(row(t,"q")));
  if(!L.length)lb.innerHTML='<div class="msg">沒有紀錄</div>'}
 const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
@@ -607,7 +614,7 @@ function renderSet(){acctRender();const a=$("setCat");a.innerHTML="";a.append(li
 
 /* ---------- 版面 ---------- */
 function render(){calcAvg();if(!unlocked)return;
- const rc=$("recent");rc.innerHTML="";all().slice(0,5).forEach(t=>rc.appendChild(row(t,false)));if(!cloud.length&&!pend.length)rc.innerHTML='<div class="msg">還沒有紀錄</div>';
+ const rc=$("recent");rc.innerHTML="";all().slice(0,5).forEach(t=>rc.appendChild(row(t,"r")));if(!cloud.length&&!pend.length)rc.innerHTML='<div class="msg">還沒有紀錄</div>';
  renderQ();renderNet();renderStk()}
 function show(v){if(v!=="add"&&txEdit)resetTx();if(v!=="stk"&&trEdit)resetS();["add","qry","net","stk","set"].forEach(k=>$("v-"+k).classList.toggle("hide",k!==v));
  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));render();if(v==="set")renderSet()}
@@ -623,7 +630,7 @@ function init(){
  $("sAcc").onchange=updS;$("sStl").onchange=updS;["sSh","sPx","sFee","sTax"].forEach(i=>$(i).oninput=calcS);
  document.querySelectorAll("#sDirSeg button").forEach(b=>b.onclick=()=>setS(b.dataset.d));$("sSave").onclick=saveS;$("sCancel").onclick=()=>resetS();
  document.querySelectorAll("#qSeg button").forEach(b=>b.onclick=()=>setQ(b.dataset.m));
- $("qIn").onchange=$("qIn").oninput=renderQ;$("qT").onchange=renderQ;
+ $("qIn").onchange=$("qIn").oninput=renderQ;$("qT").onchange=renderQ;KINDS.forEach(k=>addOpt($("qK"),k,k));$("qK").onchange=renderQ;
  $("exQ").onclick=()=>exp(qRows().filter(qf),"ledger_"+$("qIn").value+".csv");
  $("exA").onclick=()=>exp(allD(),"ledger_all_"+today()+".csv");
  $("p1").oninput=()=>{$("p1").value=$("p1").value.replace(/\D/g,"").slice(0,6);if(lmode==="enter"&&$("p1").value.length===6)lockGo()};
