@@ -401,7 +401,7 @@ function renderQ(){const M=qRows();
   const br=mk("div",null,"bar"),i=mk("i");i.style.width=(v/ent[0][1]*100)+"%";br.append(i);d.append(h,br);cr.append(d)});
  if(!ent.length)cr.innerHTML='<div class="msg">此期間沒有支出</div>';
  const L=M.filter(qf),lb=$("qList");lb.innerHTML="";
- $("qCnt").textContent="明細（"+L.length+" 筆）";L.forEach(t=>lb.appendChild(row(t,"q")));
+ $("qCnt").textContent="明細（"+L.length+" 筆）";L.forEach(t=>lb.appendChild(row(t,true)));
  if(!L.length)lb.innerHTML='<div class="msg">沒有紀錄</div>'}
 const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
