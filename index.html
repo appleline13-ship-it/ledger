@@ -220,7 +220,7 @@ const rcvOf=t=>Math.min(t.amount,lines(t).reduce((s,x)=>s+x.a,0)),expOf=t=>tw(t)
 function fill(sel,arr){sel.innerHTML="";(arr||[]).forEach(v=>{const o=document.createElement("option");o.textContent=v;sel.appendChild(o)})}
 const HIDE=["外幣帳戶","股票","定存"];
 function fillAcc(sel,ok){sel.innerHTML="";const GL={},ORD=["現金","銀行帳戶","信用卡","外幣現鈔","外幣帳戶","股票","定存"],grp={};
- S.accs.filter(a=>!ok||ok(a)).forEach(a=>{const g=GL[a.k]||a.k;(grp[g]=grp[g]||[]).push(a)});
+ S.accs.filter(a=>!a.off&&(!ok||ok(a))).forEach(a=>{const g=GL[a.k]||a.k;(grp[g]=grp[g]||[]).push(a)});
  ORD.concat(Object.keys(grp).filter(k=>!ORD.includes(k))).forEach(g=>{if(!grp[g])return;const og=document.createElement("optgroup");og.label=g;
   grp[g].forEach(a=>{const o=document.createElement("option");o.value=a.n;o.textContent=a.n+(!g.startsWith("外幣")&&a.c!=="TWD"?"（"+a.c+"）":"");og.appendChild(o)});sel.appendChild(og)})}
 function ls(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
@@ -324,7 +324,7 @@ function openTradeSettle(t){sMode="trade";sT=t;$("dA").classList.add("hide");$("
 async function settleTrade(t,dd){if(t.pending){const p=pend.find(y=>y.id===t.id);if(p){p.stl=1;p.dd=dd;sv("ledger:pend",pend);render()}return}
  if(!col){toast("需要連線才能標記");return}
  try{const {id,pending,...d}=t;d.stl=1;d.dd=dd;await col.doc(id).set(d);toast("已交割")}catch(e){toast("標記失敗，請稍後再試")}}
-function openSettle(t,i){sIdx=i||0;sMode="rv";$("dA").classList.remove("hide");$("dL").classList.remove("hide");sT=t;const c=ccyOf(t.acc),sel=$("dA");sel.innerHTML="";S.accs.filter(a=>a.c===c).forEach(a=>{const o=document.createElement("option");o.value=o.textContent=a.n;sel.appendChild(o)});
+function openSettle(t,i){sIdx=i||0;sMode="rv";$("dA").classList.remove("hide");$("dL").classList.remove("hide");sT=t;const c=ccyOf(t.acc),sel=$("dA");sel.innerHTML="";S.accs.filter(a=>a.c===c&&!a.off).forEach(a=>{const o=document.createElement("option");o.value=o.textContent=a.n;sel.appendChild(o)});
  setSel(sel,t.acc);$("dD").value=today();const who=(lines(t)[sIdx]||{}).n;$("dT").textContent=(t.type==="支出"?"收回代墊款":"償還代收款")+(who?"（"+who+"）":"");
  $("dL").textContent=t.type==="支出"?"收回到哪個帳戶":"從哪個帳戶還款";$("dlg").classList.remove("hide")}
 function applySettle(o,i,sa,sd){if(o.rcvs&&o.rcvs.length){o.rcvs[i].sd=sd;o.rcvs[i].sa=sa;if(o.rcvs.every(x=>x.sd)){delete o.st;o.rv=1}else{o.st="open";delete o.rv}}
@@ -453,7 +453,7 @@ async function exp(list,name){if(!list.length){toast("沒有可匯出的資料")
 /* ---------- 股票買賣 ---------- */
 let sDir="buy";
 function addOpt(sel,v,t){const o=document.createElement("option");o.value=v;o.textContent=t;sel.appendChild(o)}
-function sFill(){const stks=S.accs.filter(a=>a.k==="股票"),sel=$("sAcc"),b=balances(),TC=tradeCalc(),sh=a=>TC.st[a.n]?TC.st[a.n].sh:(a.sh||0);
+function sFill(){const stks=S.accs.filter(a=>a.k==="股票"&&!a.off),sel=$("sAcc"),b=balances(),TC=tradeCalc(),sh=a=>TC.st[a.n]?TC.st[a.n].sh:(a.sh||0);
  const sig=JSON.stringify(stks.map(a=>[a.n,sh(a),Math.round(b[a.n]||0)]));if(sel.dataset.sig===sig)return;
  const pv=sel.value;sel.dataset.sig=sig;sel.innerHTML="";
  if(!stks.length)addOpt(sel,"","尚無股票帳戶（請到「設定」新增）");
@@ -490,7 +490,7 @@ function editTrade(t){trEdit=t;show("stk");sDir=t.trade;document.querySelectorAl
  $("sSh").value=t.shares||"";$("sPx").value=t.price||"";$("sFee").value=t.fee||"";$("sTax").value=t.tax||"";$("sAmt").value=t.amount;
  $("sStl").value=t.stl?"1":"0";$("sDd").value=t.dd||"";$("sDate").value=t.date;$("sNote").value=t.note||"";updS();
  $("sSave").textContent="儲存變更";$("sFT").textContent="編輯買賣紀錄";$("sCancel").classList.remove("hide");$("sSh").scrollIntoView({behavior:"smooth",block:"center"})}
-function renderStk(){sFill();const b=balances(),TC=tradeCalc(),h=$("sHold"),stks=S.accs.filter(a=>a.k==="股票");h.innerHTML="";
+function renderStk(){sFill();const b=balances(),TC=tradeCalc(),h=$("sHold"),stks=S.accs.filter(a=>a.k==="股票"&&!a.off);h.innerHTML="";
  stks.forEach(a=>{const sh=TC.st[a.n]?TC.st[a.n].sh:(a.sh||0),cost=b[a.n]||0,d=mk("div",null,"item"),l=mk("div");l.style.flex="1";
   l.style.cursor="pointer";const det=mk("small",(sh>0?"均價 "+fq(cost/sh)+"・":"")+"成本 "+fq(cost)+(a.c!=="TWD"?"・"+a.c+"（折合台幣約 "+fmt(cost*fx(a.c))+"）":""),"hide");
   l.append(mk("span",a.n),det);l.onclick=()=>det.classList.toggle("hide");
@@ -526,7 +526,7 @@ function renderNet(){const b=balances(),TC=tradeCalc();let pos=0,neg=0,pl=0,hasS
  const gk0=a=>a.gone?"acc":a.k==="現金"?"cash":a.k==="股票"?"stk":(a.k==="外幣現鈔"||a.k==="外幣帳戶")?"fx":"acc";
  const od={};all().forEach(t=>openL(t).forEach(x=>{od[t.acc]=(od[t.acc]||0)+(t.type==="收入"?x.a:-x.a)}));
  const names=S.accs.map(a=>a.n).concat(Object.keys(b).filter(n=>!AC(n)).sort(cmp));
- names.forEach(n=>{const a=AC(n)||{n,k:"現金",c:"TWD",gone:1},bal=b[n]||0,f=fx(a.c);if(!f)miss=true;
+ names.forEach(n=>{const a=AC(n)||{n,k:"現金",c:"TWD",gone:1};if(a.off)return;const bal=b[n]||0,f=fx(a.c);if(!f)miss=true;
   let v=bal*f;const sub=[];sub.push(a.k);if(od[n])sub.push("含未結清代墊／代收 "+(od[n]>0?"+":"−")+fq(Math.abs(od[n])));if(a.c!=="TWD")sub.push(a.c+" "+fq(bal)+(f?"・平均匯率 "+fq(f):"・尚無匯率"));
   if(a.k==="股票"){sub.push("成本 "+fq(bal));const sh=TC.st[n]?TC.st[n].sh:(a.sh||0);if(sh>0)sub.push("持股 "+fq(sh)+" 股")}
   if(a.k==="定存"){const ac=accr(a,bal);v=(bal+ac)*f;sub.push("本金 "+fq(bal));if(a.apr)sub.push("年利率 "+a.apr+"%");
@@ -574,7 +574,7 @@ function saveAcc(){const n=$("aN").value.trim(),k=$("aK").value,c=TWK.includes(k
  if(k==="股票")a.sh=parseFloat($("aSh").value)||0;
  if(k==="定存"){a.apr=parseFloat($("aApr").value)||0;a.start=$("aS").value;a.end=$("aE").value}
  if(c!=="TWD"){if(r>0)S.rates[c]=r;else if(!(a.o>0)&&!S.accs.some(x=>x.n!==(accEdit||n)&&x.c===c&&x.o>0))delete S.rates[c]}
- const i=S.accs.findIndex(x=>x.n===(accEdit||n));if(i>=0)S.accs[i]=a;else S.accs.push(a);
+ const i=S.accs.findIndex(x=>x.n===(accEdit||n));if(i>=0&&S.accs[i].off)a.off=1;if(i>=0)S.accs[i]=a;else S.accs.push(a);
  resetAcc();commit();toast("已儲存")}
 function editAcc(n){const a=AC(n);if(!a)return;show("set");accEdit=n;$("aN").value=n;$("aN").disabled=true;$("aK").value=a.k;$("aC").value=a.c;accKind();
  $("aO").value=a.o||"";$("aSh").value=a.sh||"";$("aApr").value=a.apr||"";$("aS").value=a.start||"";$("aE").value=a.end||"";
@@ -600,8 +600,10 @@ function renderSet(){acctRender();const a=$("setCat");a.innerHTML="";a.append(li
   idx.forEach(xi=>{const x=S.accs[xi],r=mk("div",null,"item"),l=mk("div");l.style.cssText="flex:1;cursor:pointer";r.dataset.n=x.n;
    r.append(dragH(r,c,ord=>{const grp=S.accs.filter(y=>y.k===k),cur=grp.map(y=>y.n);if(ord.join("\n")===cur.join("\n"))return;
     const m=Object.fromEntries(grp.map(y=>[y.n,y])),q=ord.map(n=>m[n]);let t=0;S.accs=S.accs.map(y=>y.k===k?q[t++]:y);commit()}));
-   l.append(mk("span",x.n),mk("small",(x.c!=="TWD"?x.c+"・":"")+"點此編輯"));l.onclick=()=>editAcc(x.n);
-   r.append(l,delBtn(()=>{S.accs=S.accs.filter(y=>y.n!==x.n);if(accEdit===x.n)resetAcc();commit()}));c.append(r)});
+   l.append(mk("span",x.n+(x.off?"（已停用）":"")),mk("small",(x.c!=="TWD"?x.c+"・":"")+"點此編輯"));l.onclick=()=>editAcc(x.n);if(x.off)l.style.opacity=".55";
+   const tg=mk("button",x.off?"啟用":"停用");tg.style.cssText="color:var(--acc);padding:6px 4px;white-space:nowrap";
+   tg.onclick=()=>{if(!x.off){const bal=balances()[x.n]||0;if(Math.abs(bal)>0.005&&!confirm("「"+x.n+"」目前餘額為 "+fq(bal)+"，停用後不會計入淨資產，也不會出現在記帳選單。確定要停用嗎？"))return;x.off=1}else delete x.off;commit()};
+   r.append(l,tg,delBtn(()=>{S.accs=S.accs.filter(y=>y.n!==x.n);if(accEdit===x.n)resetAcc();commit()}));c.append(r)});
   b.append(c)});
  if(!S.accs.length){const c=mk("div",null,"card");c.append(mk("b","收付款帳戶"),mk("div","尚無帳戶，請從下方新增","msg"));b.append(c)}
  const rb=$("setRate");rb.innerHTML="";const cs=[...new Set(S.accs.map(x=>x.c).concat(Object.keys(S.rates)).filter(x=>x&&x!=="TWD"))];
