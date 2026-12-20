@@ -374,12 +374,12 @@ async function saveTx(){const amount=parseFloat($("amt").value);if(!(amount>0)){
    try{await col.doc(o.id).set(t)}catch(e){toast("修改失敗，請稍後再試");return}}
   resetTx();toast("已更新");show("qry");return}
  t.id="L"+t.ts+Math.random().toString(36).slice(2,6);t.pending=true;pend.push(t);sv("ledger:pend",pend);
- $("amt").value="";$("amt2").value="";$("rt").value="";$("note").value="";$("instN").value="";$("due").value="";clearRcv();$("inst").value="0";$("st").value="0";updX();$("save").textContent=navigator.onLine?"已記錄 ✓":"已存在本機 ✓";
+ $("amt").value="";$("amt2").value="";$("rt").value="";$("note").value="";$("instN").value="";$("due").value="";$("date").value=today();clearRcv();$("inst").value="0";$("st").value="0";updX();$("save").textContent=navigator.onLine?"已記錄 ✓":"已存在本機 ✓";
  setTimeout(()=>$("save").textContent="記一筆",1500);render();flush()}
 const isRv=t=>lines(t).length>0;
 let txEdit=null,trEdit=null;
 function setSel(s,v){if(![...s.options].some(o=>o.value===v)){const o=document.createElement("option");o.value=o.textContent=v;s.appendChild(o)}s.value=v}
-function resetTx(){txEdit=null;["amt","amt2","rt","note","instN","due"].forEach(i=>$(i).value="");clearRcv();$("inst").value="0";$("st").selectedIndex=0;$("save").textContent="記一筆";$("txCancel").classList.add("hide");updX()}
+function resetTx(){txEdit=null;["amt","amt2","rt","note","instN","due"].forEach(i=>$(i).value="");$("date").value=today();clearRcv();$("inst").value="0";$("st").selectedIndex=0;$("save").textContent="記一筆";$("txCancel").classList.add("hide");updX()}
 function editTx(t){if(t.trade){editTrade(t);return}txEdit=t;show("add");setType(t.type);setSel($("cat"),t.cat);setSel($("acc"),t.acc);if(t.to)setSel($("to"),t.to);
  $("amt").value=t.amount;$("amt2").value=t.amt2||"";$("rt").value=t.rt||"";$("date").value=t.date;$("note").value=t.note||"";$("due").value=t.due||"";
  $("st").selectedIndex=isRv(t)?1:0;$("rcvList").innerHTML="";lines(t).forEach(x=>addRcvRow(x.n,x.a,x.sd,x.sa));if(!$("rcvList").children.length)addRcvRow();$("inst").value=t.inst?"1":"0";$("instN").value=t.inst||"";updAmt();
