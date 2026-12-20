@@ -317,7 +317,16 @@ function updX(){const a=AC($("acc").value)||{},tx=type!=="轉帳";$("stW").class
 function addRcvRow(n,a,sd,sa){const r=mk("div",null,"rrow"+(sd?" done":""));r.dataset.sd=sd||"";r.dataset.sa=sa||"";
  const i1=document.createElement("input");i1.className="rn";i1.placeholder="對象（選填）";i1.maxLength=12;i1.value=n||"";
  const i2=document.createElement("input");i2.className="ra";i2.type="number";i2.inputMode="decimal";i2.placeholder=sd?"已結清":"金額";i2.value=a||"";
- const x=mk("button","✕");x.type="button";x.setAttribute("aria-label","移除");x.onclick=()=>{r.remove()};r.append(i1,i2,x);$("rcvList").append(r)}
+ const x=mk("button","✕");x.type="button";x.setAttribute("aria-label","移除");x.onclick=()=>{r.remove()};r.append(i1,i2,x);
+ if(sd){const w=mk("div");w.style.cssText="grid-column:1/-1;display:flex;gap:8px;align-items:center";
+  const sl=document.createElement("select");sl.className="rs";sl.style.flex="1";const c=ccyOf(txEdit?txEdit.acc:$("acc").value);
+  S.accs.filter(y=>y.c===c&&!y.off).forEach(y=>{const o=document.createElement("option");o.value=o.textContent=y.n;sl.appendChild(o)});
+  setSel(sl,sa||(txEdit?txEdit.acc:$("acc").value));
+  const lb=mk("small",(txEdit&&txEdit.type==="收入"?"還款帳戶":"收回帳戶"));lb.style.whiteSpace="nowrap";
+  const un=mk("button","改回未結清");un.type="button";un.style.cssText="color:var(--acc);white-space:nowrap;border:0;background:none";
+  un.onclick=()=>{r.dataset.sd="";r.dataset.sa="";r.classList.remove("done");w.remove();i2.placeholder="金額"};
+  w.append(lb,sl,un);r.append(w)}
+ $("rcvList").append(r)}
 function clearRcv(){$("rcvList").innerHTML="";addRcvRow()}
 function settleBtn(t,i){const lb=t.type==="支出"?"已收回":"已還款",x=mk("button",lb);x.style.color="var(--acc)";
  x.onclick=()=>openSettle(t,i||0);return x}
@@ -355,7 +364,7 @@ async function saveTx(){const amount=parseFloat($("amt").value);if(!(amount>0)){
  if(c!=="TWD"){if(!fx(c)){toast("尚無 "+c+" 匯率：請先用轉帳記錄換匯，或在帳戶設定填寫期初匯率");return}t.c=c;t.fx=(txEdit&&txEdit.c===c&&txEdit.fx)||fx(c)}
  if(type==="轉帳"){t.to=$("to").value;if(!t.to){toast("請先選擇轉入帳戶（信用卡繳款需先在設定新增信用卡帳戶）");return}if(t.to===acc){toast("轉出與轉入帳戶不能相同");return}
   if(ccyOf(t.to)!==c){const a2=parseFloat($("amt2").value);if(!(a2>0)){$("amt2").focus();return}t.amt2=a2;const r=parseFloat($("rt").value);if(r>0&&(c==="TWD"||ccyOf(t.to)==="TWD"))t.rt=r}}
- if(type!=="轉帳"){const rl=[...document.querySelectorAll("#rcvList .rrow")].map(r=>({n:r.querySelector(".rn").value.trim(),a:parseFloat(r.querySelector(".ra").value)||0,sd:r.dataset.sd,sa:r.dataset.sa})).filter(x=>x.a>0);
+ if(type!=="轉帳"){const rl=[...document.querySelectorAll("#rcvList .rrow")].map(r=>({n:r.querySelector(".rn").value.trim(),a:parseFloat(r.querySelector(".ra").value)||0,sd:r.dataset.sd,sa:(r.querySelector(".rs")||{}).value||r.dataset.sa})).filter(x=>x.a>0);
   if(rl.reduce((q,x)=>q+x.a,0)>amount+1e-9){toast((type==="收入"?"應付":"應收")+"金額合計不能大於總金額");return}
   if(rl.length){t.rcvs=rl.map(x=>{const o={n:x.n,a:x.a};if(x.sd){o.sd=x.sd;o.sa=x.sa}return o});if(t.rcvs.every(x=>x.sd))t.rv=1;else t.st="open";if(txEdit&&txEdit.due)t.due=txEdit.due}
   if(type==="支出"&&(AC(acc)||{}).k==="信用卡"&&$("inst").value==="1"){const n=parseInt($("instN").value,10);if(!(n>=2&&n<=360)){$("instN").focus();toast("請輸入分期數（2 期以上）");return}t.inst=n}}
