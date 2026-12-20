@@ -219,10 +219,12 @@ const openL=t=>lines(t).filter(x=>!x.sd),hasOpen=t=>openL(t).length>0;
 const rcvOf=t=>Math.min(t.amount,lines(t).reduce((s,x)=>s+x.a,0)),expOf=t=>tw(t)*(t.amount-rcvOf(t))/t.amount;
 function fill(sel,arr){sel.innerHTML="";(arr||[]).forEach(v=>{const o=document.createElement("option");o.textContent=v;sel.appendChild(o)})}
 const HIDE=["外幣帳戶","股票","定存"];
-function fillAcc(sel,ok){sel.innerHTML="";const GL={},ORD=["現金","銀行帳戶","信用卡","外幣現鈔","外幣帳戶","股票","定存"],grp={};
+function accLbl(a,b){const v=b[a.n]||0,c=a.c!=="TWD"?a.c+" ":"";return a.n+"　"+(a.k==="信用卡"&&v<0?"未繳 "+c+fq(-v):"餘額 "+c+fq(v))}
+function relabelAcc(){const b=balances();["acc","to"].forEach(i=>{const s=$(i);if(!s)return;[...s.options].forEach(o=>{const a=AC(o.value);if(a)o.textContent=accLbl(a,b)})})}
+function fillAcc(sel,ok){sel.innerHTML="";const BAL=balances();const GL={},ORD=["現金","銀行帳戶","信用卡","外幣現鈔","外幣帳戶","股票","定存"],grp={};
  S.accs.filter(a=>!a.off&&(!ok||ok(a))).forEach(a=>{const g=GL[a.k]||a.k;(grp[g]=grp[g]||[]).push(a)});
  ORD.concat(Object.keys(grp).filter(k=>!ORD.includes(k))).forEach(g=>{if(!grp[g])return;const og=document.createElement("optgroup");og.label=g;
-  grp[g].forEach(a=>{const o=document.createElement("option");o.value=a.n;o.textContent=a.n+(!g.startsWith("外幣")&&a.c!=="TWD"?"（"+a.c+"）":"");og.appendChild(o)});sel.appendChild(og)})}
+  grp[g].forEach(a=>{const o=document.createElement("option");o.value=a.n;o.textContent=accLbl(a,BAL);og.appendChild(o)});sel.appendChild(og)})}
 function ls(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
 function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 const dirty=()=>{try{return localStorage.getItem("ledger:sdirty")}catch(e){return null}};
@@ -639,7 +641,7 @@ function renderSet(){acctRender();const a=$("setCat");a.innerHTML="";a.append(li
   rc.append(mk("p","平均匯率依「轉帳」換匯紀錄以加權平均成本自動計算。期初匯率只用於帳戶的期初餘額，可按 ✕ 刪除。","mut"));rb.append(rc)}}
 
 /* ---------- 版面 ---------- */
-function render(){calcAvg();if(!unlocked)return;
+function render(){calcAvg();if(!unlocked)return;relabelAcc();
  const rc=$("recent");rc.innerHTML="";all().slice(0,5).forEach(t=>rc.appendChild(row(t,"r")));if(!cloud.length&&!pend.length)rc.innerHTML='<div class="msg">還沒有紀錄</div>';
  renderQ();renderNet();renderStk()}
 function show(v){if(v!=="add"&&txEdit)resetTx();if(v!=="stk"&&trEdit)resetS();["add","qry","net","stk","set"].forEach(k=>$("v-"+k).classList.toggle("hide",k!==v));
